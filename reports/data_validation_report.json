@@ -1,0 +1,231 @@
+{
+  "summary": {
+    "raw_rows": 37827,
+    "raw_columns": 70,
+    "duplicate_record_ids": 0,
+    "duplicate_listing_ids": 0,
+    "exact_feature_duplicates_removed": 3354,
+    "validated_rows": 34473,
+    "unique_near_dup_groups": 29644,
+    "max_log_target_diff": 0.0
+  },
+  "target_distribution_validated": {
+    "count": 34473,
+    "min": 3000.0,
+    "p05": 9500.0,
+    "p25": 40000.0,
+    "median": 110000.0,
+    "mean": 283896.94,
+    "p75": 300000.0,
+    "p90": 605000.0,
+    "p95": 990000.0,
+    "max": 21580000.0
+  },
+  "property_type_counts": {
+    "House": 15568,
+    "Apartment": 9554,
+    "Office space": 2340,
+    "Portion": 1741,
+    "Building": 1441,
+    "Annex": 1423,
+    "Room": 602,
+    "Shop space": 572,
+    "Warehouse": 346,
+    "Other Commercial": 327,
+    "Villa": 204,
+    "Hotel": 83,
+    "Factory": 80,
+    "Restaurant": 77,
+    "Multipurpose": 71,
+    "Bungalow": 27,
+    "Coworking": 11,
+    "Studio": 3,
+    "Hostel": 1,
+    "Shopping Mall": 1,
+    "Other": 1
+  },
+  "district_counts": {
+    "Colombo": 21296,
+    "unknown": 7403,
+    "Gampaha": 3151,
+    "Kandy": 597,
+    "Kalutara": 484,
+    "Galle": 233,
+    "Kurunegala": 176,
+    "Anuradhapura": 158,
+    "Ratnapura": 147,
+    "Badulla": 146,
+    "Matara": 141,
+    "Kegalle": 133,
+    "Jaffna": 98,
+    "Batticaloa": 49,
+    "Matale": 46,
+    "Puttalam": 40,
+    "Polonnaruwa": 36,
+    "Nuwara Eliya": 28,
+    "Monaragala": 26,
+    "Hambantota": 25,
+    "Trincomalee": 23,
+    "Ampara": 17,
+    "Vavuniya": 13,
+    "Kilinochchi": 6,
+    "Mullativu": 1
+  },
+  "source_counts": {
+    "ikman_category": 24708,
+    "lankapropertyweb": 7403,
+    "ikman.lk": 2362
+  },
+  "furnishing_counts": {
+    "unknown": 23888,
+    "furnished": 7989,
+    "unfurnished": 1895,
+    "semi-furnished": 701
+  },
+  "zero_versus_missing_audit": {
+    "global": {
+      "bedrooms": {
+        "zero_fraction": 0.1473,
+        "min": 0.0,
+        "median": 3.0,
+        "max": 20.0
+      },
+      "bathrooms": {
+        "zero_fraction": 0.1245,
+        "min": 0.0,
+        "median": 2.0,
+        "max": 11.0
+      },
+      "floor_area_sqft": {
+        "zero_fraction": 0.1102,
+        "min": 0.0,
+        "median": 1500.0,
+        "max": 150000.0
+      },
+      "land_perches": {
+        "zero_fraction": 0.568,
+        "min": 0.0,
+        "median": 0.0,
+        "max": 1000.0
+      },
+      "floor_number": {
+        "zero_fraction": 0.984,
+        "min": 0.0,
+        "median": 0.0,
+        "max": 32.0
+      },
+      "car_parking_spaces": {
+        "zero_fraction": 0.9031,
+        "min": 0.0,
+        "median": 0.0,
+        "max": 25.0
+      },
+      "deposit_months": {
+        "zero_fraction": 0.9673,
+        "min": 0.0,
+        "median": 0.0,
+        "max": 60.0
+      },
+      "advance_months": {
+        "zero_fraction": 0.9686,
+        "min": 0.0,
+        "median": 0.0,
+        "max": 72.0
+      },
+      "lease_term_months": {
+        "zero_fraction": 0.9543,
+        "min": 0.0,
+        "median": 0.0,
+        "max": 60.0
+      },
+      "amenity_count": {
+        "zero_fraction": 0.2823,
+        "min": 0.0,
+        "median": 1.0,
+        "max": 38.0
+      }
+    },
+    "by_property_type_zero_fraction": {
+      "Apartment": {
+        "bedrooms": 0.0036,
+        "bathrooms": 0.0113,
+        "floor_area_sqft": 0.0044,
+        "land_perches": 0.9866,
+        "floor_number": 0.9422,
+        "car_parking_spaces": 0.8085,
+        "deposit_months": 0.9306,
+        "advance_months": 0.9315,
+        "lease_term_months": 0.9023,
+        "amenity_count": 0.1214
+      },
+      "House": {
+        "bedrooms": 0.0012,
+        "bathrooms": 0.0036,
+        "floor_area_sqft": 0.0175,
+        "land_perches": 0.0975,
+        "floor_number": 1.0,
+        "car_parking_spaces": 0.9534,
+        "deposit_months": 0.9886,
+        "advance_months": 0.9886,
+        "lease_term_months": 0.9837,
+        "amenity_count": 0.3726
+      },
+      "Room": {
+        "bedrooms": 0.0897,
+        "bathrooms": 0.0,
+        "floor_area_sqft": 0.4286,
+        "land_perches": 0.4967,
+        "floor_number": 1.0,
+        "car_parking_spaces": 0.9635,
+        "deposit_months": 0.9701,
+        "advance_months": 0.9452,
+        "lease_term_months": 0.9585,
+        "amenity_count": 0.1346
+      },
+      "Annex": {
+        "bedrooms": 0.0007,
+        "bathrooms": 0.0007,
+        "floor_area_sqft": 0.9642,
+        "land_perches": 0.9824,
+        "floor_number": 1.0,
+        "car_parking_spaces": 0.9951,
+        "deposit_months": 0.9859,
+        "advance_months": 0.9831,
+        "lease_term_months": 0.9831,
+        "amenity_count": 0.1384
+      },
+      "Office space": {
+        "bedrooms": 0.9184,
+        "bathrooms": 0.7128,
+        "floor_area_sqft": 0.0038,
+        "land_perches": 0.9239,
+        "floor_number": 1.0,
+        "car_parking_spaces": 0.8342,
+        "deposit_months": 0.9658,
+        "advance_months": 0.9812,
+        "lease_term_months": 0.9342,
+        "amenity_count": 0.3239
+      }
+    },
+    "semantics_notes": {
+      "land_perches": "Zero is Not Applicable for apartments/rooms or missing when not stated for houses.",
+      "floor_number": "Zero conflates ground floor and unavailable floor metadata.",
+      "car_parking_spaces": "Zero can represent either zero parking spaces or omitted parking info.",
+      "deposit_months": "Zero represents no deposit or omitted term metadata.",
+      "advance_months": "Zero represents no advance or omitted term metadata.",
+      "lease_term_months": "Zero represents flexible/unspecified lease term."
+    }
+  },
+  "excluded_leakage_and_non_inference_columns": [
+    "record_id",
+    "source_file",
+    "listing_id",
+    "monthly_rent_lkr",
+    "log_monthly_rent_lkr",
+    "has_description",
+    "description_length",
+    "feature_anomaly_count",
+    "posted_year",
+    "posted_month"
+  ]
+}
