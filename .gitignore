@@ -1,0 +1,49 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+.aws/
+*.pem
+*.key
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python caches and build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# MLflow local runs
+mlruns/
+mlartifacts/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Large raw / intermediate datasets (publish final dataset externally on Kaggle/HF)
+Dataset/*.csv
+!Dataset/README.md
+data/raw/*.csv
+data/processed/*.csv
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

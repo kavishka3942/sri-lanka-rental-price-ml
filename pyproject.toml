@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sri-lanka-rental-price-ml"
+version = "0.1.0"
+description = "End-to-end Sri Lankan residential rental price prediction pipeline, FastAPI service, and web UI."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+dependencies = [
+    "pandas==3.1.2",
+    "numpy==2.5.5",
+    "scikit-learn==1.9.1",
+    "catboost==1.2.10",
+    "lightgbm==4.7.0",
+    "mlflow==3.18.0",
+    "boto3==1.44.19",
+    "python-dotenv==1.2.4",
+    "fastapi==0.165.2",
+    "uvicorn==0.55.0",
+    "pydantic==2.14.4",
+    "joblib==1.6.0",
+    "matplotlib==3.11.2",
+    "seaborn==0.13.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "httpx==0.29.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
