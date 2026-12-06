@@ -1,0 +1,392 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1.8cm,top=2.0cm,bottom=2.0cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{microtype}
+
+\definecolor{reportteal}{HTML}{0F766E}
+\definecolor{reportnavy}{HTML}{172033}
+\definecolor{reportgray}{HTML}{F3F6F8}
+\definecolor{gridgray}{HTML}{CBD5E1}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=reportteal,
+  urlcolor=reportteal,
+  citecolor=reportteal,
+  pdftitle={Sri Lankan Residential Rental Price Prediction},
+  pdfauthor={SKAK Samarasinghe}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small CM3720 Machine Learning - Continuous Assessment}
+\fancyhead[R]{\small Sri Lankan Rental Price Prediction}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyhead[L]{\small CM3720 Machine Learning - Continuous Assessment}
+  \fancyhead[R]{\small Sri Lankan Rental Price Prediction}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
+}
+\Urlmuskip=0mu plus 1mu
+
+\titleformat{\section}{\Large\bfseries\color{reportnavy}}{\thesection.}{0.55em}{}
+\titleformat{\subsection}{\large\bfseries\color{reportteal}}{\thesubsection}{0.55em}{}
+\titlespacing*{\section}{0pt}{1.0em}{0.5em}
+\titlespacing*{\subsection}{0pt}{0.9em}{0.35em}
+
+\captionsetup{font=small,labelfont=bf,textfont=it,justification=centering}
+\setlist[itemize]{leftmargin=1.4em,itemsep=0.2em,topsep=0.3em}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=0.2em,topsep=0.3em}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+
+\newcommand{\metric}[2]{\textbf{#1} & #2 \\}
+\newcommand{\tableheader}[1]{\rowcolor{reportteal}\color{white}\bfseries #1}
+
+\begin{document}
+
+\begin{titlepage}
+  \pagecolor{white}
+  \begin{center}
+    \vspace*{2.2cm}
+    {\large\bfseries\color{reportteal} CM3720 - MACHINE LEARNING\par}
+    \vspace{0.8cm}
+    {\Huge\bfseries\color{reportnavy} Sri Lankan Residential\\[0.2cm] Rental Price Prediction\par}
+    \vspace{0.7cm}
+    {\Large\bfseries\color{reportteal} Final Continuous Assessment Report\par}
+    \vspace{1.0cm}
+    {\large\itshape Building and Deploying a Machine Learning Application\\Using a Sri Lankan Dataset\par}
+    \vfill
+    {\large\bfseries Name: \normalfont SKAK Samarasinghe\par}
+    \vspace{0.2cm}
+    {\large\bfseries Index: \normalfont 235534K\par}
+    \vspace{0.35cm}
+    {\large December 2026\par}
+    \vfill
+    \begin{minipage}{0.82\textwidth}
+      \centering
+      \color{reportnavy}
+      Deployed system: Tuned CatBoost regression model, FastAPI service on Google Cloud Run, and a React/Vite interface on Vercel.
+    \end{minipage}
+    \vspace{1.0cm}
+  \end{center}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\section*{Executive Summary}
+\addcontentsline{toc}{section}{Executive Summary}
+
+This project delivers an end-to-end machine learning application for estimating the advertised monthly rent of Sri Lankan properties. It uses 34,473 validated online rental listings, prevents exact and near-duplicate leakage, compares three defensible ensemble models, tracks experiments with MLflow, and exposes a selected CatBoost model through a public web application.
+
+LightGBM achieved the lowest test error, while tuned CatBoost was selected for deployment as an engineering trade-off. CatBoost consumes high-cardinality categorical fields such as district, location, property type, and furnishing status directly, which removes the need for a separate production encoder. Its test mean absolute error was LKR 93,900, only LKR 4,044 higher than LightGBM, with a median absolute error of LKR 22,924 and prediction latency of approximately 3.89 ms.
+
+\begin{table}[H]
+\centering
+\caption{Key project results}
+\begin{tabularx}{0.94\textwidth}{>{\bfseries}l X >{\bfseries}l X}
+\toprule
+Validated listings & 34,473 & Untouched test rows & 6,895 \\
+Deployed model & Tuned CatBoost & Test MAE & LKR 93,900 \\
+Median absolute error & LKR 22,924 & Test $R^2$ & 0.623 \\
+API status & Healthy & Registered model & Version 1 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Problem Statement}
+
+Rental prices in Sri Lanka are difficult to estimate consistently because location, property type, space, furnishing, lease conditions, and amenities interact in non-linear ways. A three-bedroom apartment in central Colombo does not follow the same pricing pattern as a similarly sized house in Gampaha or an annex in Kandy. Advertised rents are also strongly right-skewed: a small number of luxury and commercial listings are many times more expensive than typical residential properties.
+
+The task was formulated as supervised regression: given the information available in a rental advertisement, predict the advertised monthly rent in Sri Lankan rupees. The deployed application provides a quick, evidence-based reference for tenants, landlords, and researchers. It is not designed to replace a professional property valuation or to predict the final negotiated price.
+
+\section{Dataset Description}
+
+The \texttt{rental\_features\_v1} dataset combines publicly visible Sri Lankan rental advertisements from ikman category exports, LankaPropertyWeb, and ikman.lk. The model-ready dataset originally contained 37,827 rows and 70 columns. After 3,354 exact feature-level duplicates were removed, 34,473 validated listings remained. These records were organised into 29,644 near-duplicate groups before splitting.
+
+\begin{table}[H]
+\centering
+\caption{Dataset summary after validation}
+\begin{tabularx}{0.94\textwidth}{>{\bfseries}l X}
+\toprule
+Characteristic & Observed value \\
+\midrule
+Model-ready feature rows & 37,827 \\
+Validated rows & 34,473 \\
+Near-duplicate groups & 29,644 \\
+Source composition & 24,708 ikman category; 7,403 LankaPropertyWeb; 2,362 ikman.lk \\
+Geographic coverage & 25 districts and 1,529 normalised locations \\
+Target range & LKR 3,000 to LKR 21,580,000 per month \\
+Target median and mean & LKR 110,000 median; LKR 283,897 mean \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The target distribution is highly skewed because ordinary residential rentals are mixed with expensive apartments and commercial buildings. Colombo contributes 21,296 validated rows, while several outer districts have small samples. In addition, 7,403 LankaPropertyWeb rows have an unknown district. These imbalances are important when interpreting the evaluation results.
+
+\subsection{Model Inputs}
+
+The deployed model uses four categorical variables -- property type, district, location, and furnishing status -- together with bedrooms, bathrooms, floor area, land extent, floor number, parking spaces, deposit, advance, minimum lease duration, short-term status, 44 binary amenity indicators, and the derived amenity count.
+
+Several numerical fields use zero for more than one meaning. For example, zero land extent may indicate either that land is not applicable to an apartment or that the advertisement did not provide the value. These values were retained because the original sources do not provide a reliable way to distinguish genuine zeros from missing information.
+
+\section{Preprocessing and Leakage Prevention}
+
+The preprocessing pipeline followed one central rule: every feature used during training must be available and constructed in exactly the same way when a user sends a prediction request.
+
+\begin{enumerate}
+  \item Validated column types, target values, and expected numerical ranges.
+  \item Removed 3,354 exact feature-set duplicates before splitting the data.
+  \item Created near-duplicate groups using location, property type, bedrooms, bathrooms, floor area, and rent.
+  \item Removed the target, transformed target, and identifier columns from every feature matrix.
+  \item Excluded description and posting-date fields because they are not collected by the user interface.
+  \item Excluded marketplace source after an ablation experiment so predictions do not depend on the original advertising portal.
+  \item Converted amenity inputs to binary indicators and derived \texttt{amenity\_count} from the same 44 flags during training and inference.
+  \item Trained the models on \texttt{log1p(monthly\_rent\_lkr)} and converted predictions back to LKR using \texttt{expm1}.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Leakage risks and controls}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.7cm} X X}
+\toprule
+Risk & Control & Why it matters \\
+\midrule
+Target leakage & Removed \texttt{monthly\_rent\_lkr} and \texttt{log\_monthly\_rent\_lkr}. & The stored log target is mathematically derived from the answer. \\
+Identifier leakage & Removed \texttt{record\_id}, \texttt{listing\_id}, and \texttt{source\_file}. & Unique identifiers encourage memorisation rather than generalisation. \\
+Duplicate leakage & Grouped near-duplicates before every split. & Related versions of an advertisement cannot occur in both training and evaluation data. \\
+Training-serving skew & Exported an ordered feature schema used by FastAPI. & The API constructs the same columns, defaults, and amenity count as training. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Train, Validation, and Test Design}
+
+A grouped and stratified split preserved the rental-price distribution without separating related listings. Five grouped folds produced an 80/20 holdout: 27,578 rows formed the training pool and 6,895 rows formed the untouched test set. Hyperparameter decisions used three-fold \texttt{StratifiedGroupKFold} cross-validation within the training pool with \texttt{random\_state=42}. The untouched test set was used only for the final comparison.
+
+\section{Model Selection and Hyperparameter Tuning}
+
+Three ensemble regressors were selected because they represent distinct approaches to non-linear tabular modelling while remaining explainable in a short presentation. A median predictor was retained only as a non-learning sanity reference; its MAE was LKR 224,656, showing that all three machine learning models learned substantial structure beyond a typical-price guess.
+
+\begin{table}[H]
+\centering
+\caption{Candidate models}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.5cm} X X}
+\toprule
+Model & Reason for inclusion & Important implementation choice \\
+\midrule
+Extra Trees & Highly randomised bagged-tree ensemble and a useful non-boosting comparison. & Ordinal categories, 500 trees, \texttt{min\_samples\_leaf=2}, and \texttt{max\_features=0.8}. \\
+LightGBM & Fast leaf-wise gradient boosting expected to perform strongly on tabular data. & Ordinal categorical preparation, 1,000 maximum estimators, and 75-round early stopping. \\
+CatBoost & Designed for categorical variables and high-cardinality Sri Lankan locations. & Native string categories and no separate production encoder. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{CatBoost Tuning}
+
+CatBoost was tuned using 20 random configurations evaluated with the same three grouped cross-validation folds. The search varied tree depth, learning rate, maximum iterations, L2 leaf regularisation, random split strength, and bagging temperature. Early stopping with a patience of 75 rounds prevented unnecessary trees.
+
+\begin{table}[H]
+\centering
+\caption{CatBoost search space and selected configuration}
+\begin{tabularx}{0.88\textwidth}{>{\bfseries}l X l}
+\toprule
+Hyperparameter & Search values & Selected value \\
+\midrule
+\texttt{depth} & 4, 6, 8, 10 & 10 \\
+\texttt{learning\_rate} & 0.02, 0.05, 0.08, 0.10 & 0.08 \\
+\texttt{iterations} & 500 to 1,500 & 900 maximum; 834 effective \\
+\texttt{l2\_leaf\_reg} & 3, 5, 7, 10 & 10 \\
+\texttt{random\_strength} & 0, 0.5, 1, 2 & 1.0 \\
+\texttt{bagging\_temperature} & 0, 1, 3, 5 & 1.0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The selected depth of 10 allowed richer interactions among location, property type, and size. The learning rate of 0.08 provided gradual boosting, while \texttt{l2\_leaf\_reg=10} constrained the more complex trees. The final effective iteration count of 834 resulted from early-stopping behaviour across the validation folds.
+
+\section{Evaluation Results}
+
+Every candidate was evaluated on the same 6,895-row untouched test set. Predictions were converted from log space to original LKR before calculating MAE, RMSE, and $R^2$. RMSLE was retained to describe relative error across the wide price range.
+
+\begin{table}[H]
+\centering
+\caption{Performance on the untouched test set}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrr}
+\toprule
+Model & CV RMSE & MAE & RMSE & Median AE & RMSLE & $R^2$ & Latency \\
+\midrule
+Extra Trees & 0.5024 & 94,392 & 382,878 & 22,432 & 0.4692 & 0.610 & 145.18 ms \\
+LightGBM & \textbf{0.4764} & \textbf{89,857} & \textbf{365,368} & \textbf{21,747} & \textbf{0.4498} & \textbf{0.645} & 4.04 ms \\
+Tuned CatBoost & 0.4823 & 93,900 & 376,248 & 22,924 & 0.4587 & 0.623 & \textbf{3.89 ms} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{assets/three_model_comparison.png}
+\caption{Accuracy comparison for the three candidate models. The dashed line represents the median-predictor sanity baseline.}
+\label{fig:model-comparison}
+\end{figure}
+
+LightGBM produced the strongest numerical result: its MAE was LKR 89,857 compared with LKR 93,900 for CatBoost, a difference of LKR 4,044 or approximately 4.5 percent. It also had the best RMSE and $R^2$. Therefore, this report does not claim that CatBoost was the most accurate model.
+
+CatBoost was selected as a deployment trade-off because it consumes categorical strings directly. LightGBM required a separately fitted ordinal-category transformation, while CatBoost could use the exported feature schema and accept known or unseen location strings without a separate encoder artefact. This reduced training-serving mismatch risk and kept the API easier to verify. The 10.38 MB CatBoost model still delivered low-latency predictions at approximately 3.89 ms.
+
+\section{Error Analysis and Interpretation}
+
+The selected model explained approximately 62.3 percent of the variation in the untouched test set. Its mean absolute error was LKR 93,900, while its median absolute error was much lower at LKR 22,924. This gap indicates that a relatively small number of expensive or unusual properties account for a large share of total error.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{assets/actual_vs_predicted.png}
+\caption{Actual and predicted monthly rent in log space. Points near the dashed diagonal are more accurate.}
+\label{fig:actual-predicted}
+\end{figure}
+
+Most observations follow the ideal diagonal in log space, confirming that the model captures the general price structure. Dispersion increases for the highest-value listings, where the dataset contains fewer comparable examples and individual property characteristics have a larger financial effect.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{assets/residual_plot.png}
+\caption{Residual distribution for the selected CatBoost model. Larger residuals occur more frequently among high-value properties.}
+\label{fig:residuals}
+\end{figure}
+
+\subsection{Feature Importance}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{assets/feature_importance.png}
+\caption{Top feature importances for the selected CatBoost model.}
+\label{fig:importance}
+\end{figure}
+
+Floor area was the most influential feature, followed by property type, district, location, and bathrooms. This ranking is reasonable for Sri Lankan rental listings and supports the model's face validity. Amenity and lease features provided smaller refinements after the main location and size effects were established.
+
+\subsection{Performance by Segment}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{assets/segment_stability.png}
+\caption{Median absolute error by district group and rental-price band.}
+\label{fig:segments}
+\end{figure}
+
+The model was most reliable for common lower- and middle-price properties. Median absolute error was LKR 5,730 below LKR 50,000 per month, LKR 18,475 between LKR 50,000 and LKR 150,000, LKR 57,656 between LKR 150,000 and LKR 500,000, and LKR 230,188 above LKR 500,000.
+
+By property type, median absolute error was LKR 13,853 for houses, LKR 53,249 for apartments, LKR 7,317 for annexes, and LKR 2,060 for portions. Commercial buildings were more difficult, with a mean absolute error of LKR 406,292. These results suggest that a future version should separate residential and commercial prediction tasks.
+
+\subsection{Temporal Holdout}
+
+A second evaluation trained on 32,111 pre-2026 listings and tested on 2,362 listings posted in 2026. MAE increased to LKR 153,430 and $R^2$ fell to 0.095. This does not invalidate the grouped random-split result; it demonstrates that the Sri Lankan rental market changed over time and that periodic retraining or inflation adjustment will be required.
+
+\section{Application and Deployment}
+
+The final application separates the user interface from the prediction service. The React/Vite interface is deployed on Vercel, while a containerised FastAPI service runs on Google Cloud Run. The API loads the selected CatBoost model once during startup and returns a formatted monthly rent estimate in LKR.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{assets/architecture.png}
+\caption{Training, experiment-tracking, artefact-storage, and production architecture.}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{User Interface}
+
+The web interface collects location, property type, furnishing, dimensions, lease conditions, and amenities. It provides quick examples for common Sri Lankan property profiles, validates numerical inputs, and labels the output as an automated estimate rather than a formal valuation.
+
+\subsection{Prediction API}
+
+\begin{table}[H]
+\centering
+\caption{Public API endpoints}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.8cm} p{3.8cm} X}
+\toprule
+Endpoint & Purpose & Important behaviour \\
+\midrule
+\texttt{GET /health} & Service readiness & Confirms that the model, version, and feature schema are loaded. \\
+\texttt{GET /model-info} & Model metadata & Returns model provenance, supported categories, and amenity keys. \\
+\texttt{POST /predict} & Rental inference & Validates the request, creates ordered features, and returns an LKR estimate. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The live health endpoint reported \texttt{status=healthy}, \texttt{model\_loaded=true}, model version 1, and schema \texttt{rental\_features\_v1\_inference}. Cross-origin access is restricted to the deployed Vercel origin. The repository contains 17 automated test cases covering leakage guards, duplicate handling, feature-order parity, unseen locations, invalid amenities, prediction conversion, model-loading failures, and API behaviour.
+
+\subsection{MLflow and Artefact Storage}
+
+Experiments were recorded under the MLflow experiment \texttt{sri-lanka-rental-price-prediction}. Parameters, metrics, library versions, Git provenance, plots, and model artefacts were persisted to Amazon S3. The selected run ID is \texttt{732e8665ca8640baa15fa4630a606ed0}. Production predictions do not contact MLflow or S3; the verified model and schema are bundled inside the Cloud Run container.
+
+\section{Limitations}
+
+\begin{itemize}
+  \item The target is advertised asking rent, which may be higher than the final negotiated rent.
+  \item Colombo dominates the dataset, while several districts and rare property categories contain few examples.
+  \item LankaPropertyWeb rows frequently have an unknown district, weakening geographic precision.
+  \item Zero values sometimes combine true zeros, not-applicable fields, and missing portal information.
+  \item Luxury and commercial properties produce much larger absolute errors than typical residential rentals.
+  \item The temporal holdout shows substantial 2026 market drift, so a model trained once should not be treated as permanently current.
+  \item The system cannot assess physical condition, view quality, road access, or negotiation factors not recorded in the listings.
+\end{itemize}
+
+\section{Future Improvements}
+
+\begin{itemize}
+  \item Add latitude, longitude, and distance to transport, schools, hospitals, and business centres.
+  \item Separate residential and commercial prediction models.
+  \item Introduce time and inflation features and schedule retraining when drift thresholds are exceeded.
+  \item Produce quantile-based prediction intervals to communicate uncertainty.
+  \item Add local SHAP explanations for individual estimates.
+  \item Collect actual negotiated rents and property-condition information where legally and ethically possible.
+\end{itemize}
+
+\section{Conclusion}
+
+The project meets the assessment objective by applying advanced ensemble regression to a Sri Lankan dataset and deploying the result as a working public application. The grouped evaluation design prevents repeated listings from leaking across splits, and the production pipeline reproduces the training feature schema. LightGBM achieved the best raw accuracy, but CatBoost was selected as a transparent engineering trade-off because it simplified reliable deployment of high-cardinality categorical inputs. The final system is useful for indicative rental estimation, while the segment and temporal evaluations define where its predictions should be treated with caution.
+
+\section{Project Links and Resources}
+
+\begin{description}[style=nextline,leftmargin=0pt,labelindent=0pt]
+  \item[Live web application] \url{https://sri-lanka-rental-price-ml.vercel.app}
+  \item[Live FastAPI documentation] \url{https://rental-api-xnwsm3tr5q-el.a.run.app/docs}
+  \item[Public GitHub repository] \url{https://github.com/kavishka3942/sri-lanka-rental-price-ml}
+  \item[Published dataset] \url{https://huggingface.co/datasets/kavishka3942/Sri_Lanka_Rental_Prices}
+  \item[MLflow experiment] \url{http://13.235.68.121:5000/#/experiments/131}
+\end{description}
+
+\section*{References}
+\addcontentsline{toc}{section}{References}
+
+\begin{enumerate}
+  \item Prokhorenkova, L. et al. (2018). CatBoost: unbiased boosting with categorical features. \url{https://proceedings.neurips.cc/paper/2018/hash/14491b756b3a51daac41c24863285549-Abstract.html}
+  \item Ke, G. et al. (2017). LightGBM: A Highly Efficient Gradient Boosting Decision Tree. \url{https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html}
+  \item Geurts, P., Ernst, D., and Wehenkel, L. (2006). Extremely randomized trees. \url{https://link.springer.com/article/10.1007/s10994-006-6226-1}
+  \item MLflow documentation. \url{https://mlflow.org/docs/latest/}
+  \item FastAPI documentation. \url{https://fastapi.tiangolo.com/}
+\end{enumerate}
+
+\end{document}
