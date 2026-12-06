@@ -276,16 +276,25 @@ Most observations follow the ideal diagonal in log space, confirming that the mo
 \label{fig:residuals}
 \end{figure}
 
-\subsection{Feature Importance}
+\subsection{Explainable AI with TreeSHAP}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.82\textwidth]{assets/feature_importance.png}
-\caption{Top feature importances for the selected CatBoost model.}
-\label{fig:importance}
+\includegraphics[width=0.90\textwidth]{assets/shap_global_importance.png}
+\caption{Global CatBoost TreeSHAP importance calculated from a reproducible 500-listing sample.}
+\label{fig:shap-global}
 \end{figure}
 
-Floor area was the most influential feature, followed by property type, district, location, and bathrooms. This ranking is reasonable for Sri Lankan rental listings and supports the model's face validity. Amenity and lease features provided smaller refinements after the main location and size effects were established.
+CatBoost's native TreeSHAP implementation produces exact additive feature contributions for the deployed tree model. Floor area had the largest mean absolute SHAP value, followed by location, property type, bathrooms, and district. The 44 amenity flags and the derived amenity count were combined into one additive amenities group to keep the explanation readable.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{assets/shap_local_example.png}
+\caption{Local TreeSHAP explanation for a representative listing. Positive values raise the estimate and negative values lower it.}
+\label{fig:shap-local}
+\end{figure}
+
+For every live prediction, the API returns the SHAP baseline and the six strongest local factors. The frontend displays these under a \textit{Why this estimate?} panel with the entered value, direction, and approximate percentage effect. Exact SHAP values remain additive in the model's \texttt{log1p(monthly\_rent\_lkr)} output space; percentage effects are provided only as a user-friendly interpretation.
 
 \subsection{Performance by Segment}
 
@@ -317,7 +326,7 @@ The final application separates the user interface from the prediction service. 
 
 \subsection{User Interface}
 
-The web interface collects location, property type, furnishing, dimensions, lease conditions, and amenities. It provides quick examples for common Sri Lankan property profiles, validates numerical inputs, and labels the output as an automated estimate rather than a formal valuation.
+The web interface collects location, property type, furnishing, dimensions, lease conditions, and amenities. It provides quick examples for common Sri Lankan property profiles, validates numerical inputs, and labels the output as an automated estimate rather than a formal valuation. After a successful prediction, the frontend displays a \textit{Why this estimate?} TreeSHAP panel containing the baseline and the strongest positive and negative factors.
 
 \subsection{Prediction API}
 
@@ -335,7 +344,7 @@ Endpoint & Purpose & Important behaviour \\
 \end{tabularx}
 \end{table}
 
-The live health endpoint reported \texttt{status=healthy}, \texttt{model\_loaded=true}, model version 1, and schema \texttt{rental\_features\_v1\_inference}. Cross-origin access is restricted to the deployed Vercel origin. The repository contains 17 automated test cases covering leakage guards, duplicate handling, feature-order parity, unseen locations, invalid amenities, prediction conversion, model-loading failures, and API behaviour.
+The live health endpoint reported \texttt{status=healthy}, \texttt{model\_loaded=true}, model version 1, and schema \texttt{rental\_features\_v1\_inference}. Cross-origin access is restricted to the deployed Vercel origin. The repository contains 19 automated test cases covering leakage guards, duplicate handling, feature-order parity, unseen locations, invalid amenities, prediction conversion, TreeSHAP local accuracy, model-loading failures, and API behaviour.
 
 \subsection{MLflow and Artefact Storage}
 
@@ -360,7 +369,7 @@ Experiments were recorded under the MLflow experiment \texttt{sri-lanka-rental-p
   \item Separate residential and commercial prediction models.
   \item Introduce time and inflation features and schedule retraining when drift thresholds are exceeded.
   \item Produce quantile-based prediction intervals to communicate uncertainty.
-  \item Add local SHAP explanations for individual estimates.
+  \item Monitor feature and SHAP-distribution drift after trustworthy production data become available.
   \item Collect actual negotiated rents and property-condition information where legally and ethically possible.
 \end{itemize}
 
@@ -377,16 +386,5 @@ The project meets the assessment objective by applying advanced ensemble regress
   \item[Published dataset] \url{https://huggingface.co/datasets/kavishka3942/Sri_Lanka_Rental_Prices}
   \item[MLflow experiment] \url{http://13.235.68.121:5000/#/experiments/131}
 \end{description}
-
-\section*{References}
-\addcontentsline{toc}{section}{References}
-
-\begin{enumerate}
-  \item Prokhorenkova, L. et al. (2018). CatBoost: unbiased boosting with categorical features. \url{https://proceedings.neurips.cc/paper/2018/hash/14491b756b3a51daac41c24863285549-Abstract.html}
-  \item Ke, G. et al. (2017). LightGBM: A Highly Efficient Gradient Boosting Decision Tree. \url{https://proceedings.neurips.cc/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html}
-  \item Geurts, P., Ernst, D., and Wehenkel, L. (2006). Extremely randomized trees. \url{https://link.springer.com/article/10.1007/s10994-006-6226-1}
-  \item MLflow documentation. \url{https://mlflow.org/docs/latest/}
-  \item FastAPI documentation. \url{https://fastapi.tiangolo.com/}
-\end{enumerate}
 
 \end{document}

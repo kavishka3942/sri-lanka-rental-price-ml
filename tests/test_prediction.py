@@ -74,6 +74,34 @@ def test_predictor_applies_expm1_and_formats_lkr(tmp_path):
     assert 130000 <= result.predicted_monthly_rent_lkr <= 170000
     assert result.currency == "LKR"
     assert result.formatted_prediction.startswith("LKR ")
+    assert result.explanation is not None
+    assert result.explanation["method"] == "CatBoost TreeSHAP"
+    assert result.explanation["output_space"] == "log1p(monthly_rent_lkr)"
+    assert abs(result.explanation["local_accuracy_error"]) < 1e-6
+    assert 1 <= len(result.explanation["top_factors"]) <= 6
+    assert {factor["direction"] for factor in result.explanation["top_factors"]} <= {
+        "raises",
+        "lowers",
+    }
+
+
+def test_predictor_can_skip_explanation(tmp_path):
+    _create_dummy_artifacts(tmp_path)
+    predictor = RentalPricePredictor(artifacts_dir=tmp_path)
+    result = predictor.predict(
+        {
+            "property_type": "House",
+            "district": "Colombo",
+            "location": "Colombo 5",
+            "furnishing_status": "furnished",
+            "bedrooms": 3,
+            "bathrooms": 2,
+            "floor_area_sqft": 1400,
+            "amenities": [],
+        },
+        include_explanation=False,
+    )
+    assert result.explanation is None
 
 
 def test_predictor_raises_on_missing_model_file(tmp_path):

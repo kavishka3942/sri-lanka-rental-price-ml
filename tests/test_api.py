@@ -106,6 +106,7 @@ def test_health_and_model_info_endpoints(tmp_path):
         assert info.status_code == 200
         assert info.json()["mlflow_run_id"] == "test-run-123"
         assert "supported_amenities" in info.json()
+        assert info.json()["explainability"]["method"] == "CatBoost TreeSHAP"
 
 
 def test_predict_valid_request(tmp_path):
@@ -118,6 +119,19 @@ def test_predict_valid_request(tmp_path):
         assert data["predicted_monthly_rent_lkr"] > 0
         assert data["currency"] == "LKR"
         assert data["formatted_prediction"].startswith("LKR ")
+        assert data["explanation"]["method"] == "CatBoost TreeSHAP"
+        assert data["explanation"]["top_factors"]
+
+
+def test_predict_can_disable_explanation(tmp_path):
+    _build_test_artifacts(tmp_path)
+    app = create_app(artifacts_dir=tmp_path)
+    payload = _valid_payload()
+    payload["include_explanation"] = False
+    with TestClient(app) as client:
+        resp = client.post("/predict", json=payload)
+        assert resp.status_code == 200
+        assert resp.json()["explanation"] is None
 
 
 def test_predict_missing_required_field_returns_422(tmp_path):

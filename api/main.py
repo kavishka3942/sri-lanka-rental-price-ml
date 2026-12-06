@@ -102,6 +102,11 @@ def create_app(artifacts_dir: Path | None = None) -> FastAPI:
             "feature_count": predictor.feature_schema.get("feature_count"),
             "categorical_columns": predictor.feature_schema.get("categorical_columns", []),
             "supported_amenities": AMENITY_COLUMNS,
+            "explainability": {
+                "enabled": True,
+                "method": "CatBoost TreeSHAP",
+                "scope": "local per-prediction factors in log1p target space",
+            },
             "category_counts": {k: len(v) for k, v in allowed.items()},
             "sample_options": {
                 "property_types": allowed.get("property_type", []),
@@ -121,7 +126,9 @@ def create_app(artifacts_dir: Path | None = None) -> FastAPI:
             )
 
         try:
-            result = predictor.predict(payload.model_dump())
+            request_data = payload.model_dump()
+            include_explanation = request_data.pop("include_explanation", True)
+            result = predictor.predict(request_data, include_explanation=include_explanation)
             return RentalPredictionResponse(**result.to_dict())
         except ValueError as exc:
             raise HTTPException(

@@ -59,11 +59,29 @@ All models were trained on `log1p(monthly_rent_lkr)` using the exact same `Strat
 - **Segment Stability:** On residential properties, Median AE is `LKR 13,853` (`House`, n=3,075), `LKR 53,249` (`Apartment`, n=1,924), `LKR 7,317` (`Annex`, n=300), and `LKR 2,060` (`Portion`, n=349). Higher total MAE/RMSE is driven by luxury `>500k LKR` listings (`MAE = LKR 427,554`) and commercial `Building` (`MAE = LKR 406,292`).
 - **Temporal Drift Check:** Training on pre-2026 rows (`32,111`) and testing on `posted_year == 2026` (`2,362` `ikman.lk` rows) yielded `MAE = LKR 153,429.90` (`Median AE = LKR 48,539.40`).
 
-## 8. MLflow Experiment Tracking & S3 Storage
+## 8. Explainable AI with CatBoost TreeSHAP
+
+Every `/predict` response includes an exact local TreeSHAP explanation unless the request sets `include_explanation=false`. The API returns the SHAP baseline, the prediction in the model's `log1p(monthly_rent_lkr)` output space, and the six strongest factors. Positive values raise the estimate and negative values lower it. The 44 amenity flags and derived amenity count are combined into one additive `Amenities (combined)` factor so the explanation remains readable.
+
+The UI renders these factors under **Why this estimate?** with the entered value, direction and approximate percentage effect. The percentage is an interpretation of the log-space contribution; the SHAP values themselves remain the exact additive explanation. Production uses CatBoost's native TreeSHAP implementation, so no separate background explainer or training dataset is required inside the Cloud Run container.
+
+Generate reproducible global and local SHAP figures from a 500-row seeded sample:
+
+```powershell
+python -m src.explain --sample-size 500
+```
+
+Outputs:
+
+- `reports/figures/shap_global_importance.png`
+- `reports/figures/shap_local_example.png`
+- `reports/shap_summary.json`
+
+## 9. MLflow Experiment Tracking & S3 Storage
 
 Every experiment run logs parameters, record counts, Git commit hash, library versions, CV metrics, untouched-test metrics, prediction latency, model size, and diagnostic plots (`reports/figures/`) to MLflow (`sri-lanka-rental-price-prediction`) with artefacts persisted in Amazon S3 (`s3://.../131`). The production FastAPI service bundles the exported model (`artifacts/rental_catboost.cbm`) and schema (`artifacts/feature_schema.json`) directly in the container, so live predictions do **not** call MLflow or require AWS credentials at request time.
 
-## 9. System Architecture
+## 10. System Architecture
 
 ```text
 +--------------------------+
@@ -80,7 +98,7 @@ Every experiment run logs parameters, record counts, Git commit hash, library ve
 Training Pipeline ---> exports verified artifacts/ ---> FastAPI on Cloud Run <--- HTTPS POST /predict --- React/Vite UI on Vercel
 ```
 
-## 10. Local Setup & Environment Configuration
+## 11. Local Setup & Environment Configuration
 
 ```powershell
 # 1. Create and activate virtual environment
@@ -95,7 +113,7 @@ Copy-Item .env.example .env
 # Populate AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION, S3_BUCKET_NAME, MLFLOW_TRACKING_URI
 ```
 
-## 11. Training, API, Frontend & Test Commands
+## 12. Training, API, Frontend & Test Commands
 
 ```powershell
 # Validate dataset & generate reports/data_validation_report.json
@@ -110,16 +128,16 @@ uvicorn api.main:app --host 0.0.0.0 --port 8080
 # Run React/Vite frontend locally (set VITE_API_BASE_URL in frontend/.env)
 cd frontend; npm install; npm run dev
 
-# Run automated test suite (17 tests)
+# Run automated test suite (19 tests)
 pytest -v
 ```
 
-## 12. Deployment Instructions
+## 13. Deployment Instructions
 
 - **Backend (Google Cloud Run):** Built from [Dockerfile](Dockerfile) via `gcloud builds submit` to Artifact Registry and deployed with `gcloud run deploy rental-api --region asia-south1 --allow-unauthenticated --port 8080 --memory 1Gi`, with `ALLOWED_ORIGINS=https://sri-lanka-rental-price-ml.vercel.app`.
 - **Frontend (Vercel):** Imported from GitHub with Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`, and environment variable `VITE_API_BASE_URL=https://rental-api-xnwsm3tr5q-el.a.run.app`.
 
-## 13. Repository Structure
+## 14. Repository Structure
 
 ```text
 sri-lanka-rental-price-ml/
@@ -145,6 +163,7 @@ sri-lanka-rental-price-ml/
 │   ├── tracking.py
 │   ├── train.py
 │   ├── evaluate.py
+│   ├── explain.py
 │   └── predict.py
 ├── api/
 │   ├── __init__.py
@@ -182,12 +201,12 @@ sri-lanka-rental-price-ml/
     └── test_api.py
 ```
 
-## 14. Limitations & Future Improvements
+## 15. Limitations & Future Improvements
 
 - **Limitations:** Online ads reflect asking rents rather than negotiated rents; Colombo and major portals dominate the sample (`21,296` Colombo rows, `7,403` `lankapropertyweb` rows with `district='unknown'`); numeric zeroes conflate genuine zeros and unreported attributes; macro inflation causes temporal drift (`2026` holdout `MAE = LKR 153,430`); rare property types have higher variance; outputs are estimates rather than formal valuations.
-- **Future Improvements:** Add geolocation coordinates and distance to transport/business hubs; apply inflation indexing across listing years; train dedicated residential vs. commercial models; add per-prediction SHAP explanations and quantile prediction intervals; schedule periodic retraining with drift monitoring.
+- **Future Improvements:** Add geolocation coordinates and distance to transport/business hubs; apply inflation indexing across listing years; train dedicated residential vs. commercial models; add quantile prediction intervals; monitor SHAP-distribution changes alongside feature drift; schedule periodic retraining with a champion/challenger quality gate.
 
-## 15. References
+## 16. References
 
 - Prokhorenkova, L. et al. (2018). *CatBoost: unbiased boosting with categorical features*. NeurIPS.
 - Ke, G. et al. (2017). *LightGBM: A Highly Efficient Gradient Boosting Decision Tree*. NeurIPS.

@@ -33,6 +33,10 @@ class RentalPredictionRequest(BaseModel):
         default_factory=list,
         examples=[["amenity_hot_water", "amenity_lifts", "amenity_gym"]],
     )
+    include_explanation: bool = Field(
+        default=True,
+        description="Return a local CatBoost TreeSHAP explanation with the prediction.",
+    )
 
     @field_validator("property_type", "location")
     @classmethod
@@ -60,12 +64,33 @@ class RentalPredictionRequest(BaseModel):
         return list(dict.fromkeys(items))
 
 
+class ShapFactor(BaseModel):
+    feature: str
+    label: str
+    value: str
+    shap_value_log: float
+    direction: Literal["raises", "lowers"]
+    approximate_percent_change: float
+
+
+class PredictionExplanation(BaseModel):
+    method: Literal["CatBoost TreeSHAP"]
+    output_space: str
+    base_value_log: float
+    base_rent_lkr: int
+    prediction_value_log: float
+    local_accuracy_error: float
+    top_factors: list[ShapFactor]
+    note: str
+
+
 class RentalPredictionResponse(BaseModel):
     predicted_monthly_rent_lkr: int
     formatted_prediction: str
     model_name: str
     model_version: str
     currency: Literal["LKR"] = "LKR"
+    explanation: PredictionExplanation | None = None
 
 
 class HealthResponse(BaseModel):

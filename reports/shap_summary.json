@@ -1,0 +1,73 @@
+{
+  "method": "CatBoost TreeSHAP",
+  "output_space": "log1p(monthly_rent_lkr)",
+  "sample_size": 500,
+  "random_state": 42,
+  "mean_base_value_log": 11.605032844398668,
+  "global_importance": [
+    {
+      "feature": "floor_area_sqft",
+      "mean_abs_shap": 0.35636736
+    },
+    {
+      "feature": "location",
+      "mean_abs_shap": 0.24997096
+    },
+    {
+      "feature": "property_type",
+      "mean_abs_shap": 0.20238576
+    },
+    {
+      "feature": "bathrooms",
+      "mean_abs_shap": 0.18774485
+    },
+    {
+      "feature": "district",
+      "mean_abs_shap": 0.18175768
+    },
+    {
+      "feature": "amenities_combined",
+      "mean_abs_shap": 0.14173236
+    },
+    {
+      "feature": "land_perches",
+      "mean_abs_shap": 0.1154176
+    },
+    {
+      "feature": "furnishing_status",
+      "mean_abs_shap": 0.07340644
+    },
+    {
+      "feature": "bedrooms",
+      "mean_abs_shap": 0.04958548
+    },
+    {
+      "feature": "is_short_term",
+      "mean_abs_shap": 0.00941292
+    },
+    {
+      "feature": "advance_months",
+      "mean_abs_shap": 0.00479267
+    },
+    {
+      "feature": "deposit_months",
+      "mean_abs_shap": 0.00413727
+    },
+    {
+      "feature": "car_parking_spaces",
+      "mean_abs_shap": 0.00263196
+    },
+    {
+      "feature": "floor_number",
+      "mean_abs_shap": 0.00150775
+    },
+    {
+      "feature": "lease_term_months",
+      "mean_abs_shap": 0.00087664
+    }
+  ],
+  "figures": {
+    "global_importance": "C:\\Users\\Kavishka\\Desktop\\Assesments\\3Year1Sem\\ML\\Finale\\reports\\figures\\shap_global_importance.png",
+    "local_example": "C:\\Users\\Kavishka\\Desktop\\Assesments\\3Year1Sem\\ML\\Finale\\reports\\figures\\shap_local_example.png"
+  }
+}

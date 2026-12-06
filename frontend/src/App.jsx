@@ -615,6 +615,50 @@ export default function App() {
             </div>
           )}
 
+          {prediction?.explanation && (
+            <section className="explanation-card" aria-labelledby="explanation-title">
+              <div className="explanation-heading">
+                <div>
+                  <span className="xai-badge">Explainable AI</span>
+                  <h3 id="explanation-title">Why this estimate?</h3>
+                </div>
+                <span className="shap-method">TreeSHAP</span>
+              </div>
+              <p className="baseline-text">
+                The model starts from a baseline of approximately{" "}
+                <strong>LKR {Number(prediction.explanation.base_rent_lkr).toLocaleString()}</strong>
+                {" "}and adjusts it using this property's features.
+              </p>
+              <div className="factor-list">
+                {prediction.explanation.top_factors.map((factor) => {
+                  const magnitude = Math.min(
+                    100,
+                    Math.max(8, Math.abs(factor.approximate_percent_change)),
+                  );
+                  return (
+                    <div className="factor" key={factor.feature}>
+                      <div className="factor-topline">
+                        <span className="factor-name">{factor.label}</span>
+                        <span className={`factor-impact ${factor.direction}`}>
+                          {factor.direction === "raises" ? "+" : ""}
+                          {factor.approximate_percent_change.toFixed(1)}%
+                        </span>
+                      </div>
+                      <div className="factor-value">{factor.value}</div>
+                      <div className="factor-track" aria-hidden="true">
+                        <span
+                          className={`factor-bar ${factor.direction}`}
+                          style={{ width: `${magnitude}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="explanation-note">{prediction.explanation.note}</p>
+            </section>
+          )}
+
           <div className="meta-list">
             <div className="meta-row">
               <span>Selected Property</span>
