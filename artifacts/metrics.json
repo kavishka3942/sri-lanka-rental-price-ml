@@ -1,0 +1,15 @@
+{
+  "selected_model": "catboost-tuned-v1",
+  "selection_rationale": "CatBoost handles high-cardinality Sri Lankan location categories natively without wide one-hot matrices, runs with sub-millisecond/low-millisecond latency in a single .cbm artifact, and avoids multi-model deployment complexity.",
+  "cv_rmse_mean": 0.48234,
+  "cv_rmse_std": 0.0091,
+  "test_mae_lkr": 93900.43,
+  "test_rmse_lkr": 376247.93,
+  "test_median_ae_lkr": 22924.2,
+  "test_rmsle": 0.45868,
+  "test_r2": 0.62346,
+  "prediction_latency_ms": 3.889,
+  "training_duration_s": 70.52,
+  "model_size_bytes": 10384544,
+  "source_ablation_delta_cv_rmse": -0.00975
+}

@@ -1,0 +1,10 @@
+{
+  "train_rows_pre_2026": 32111,
+  "test_rows_2026": 2362,
+  "training_duration_s": 64.82,
+  "test_mae_lkr": 153429.9,
+  "test_rmse_lkr": 626649.91,
+  "test_median_ae_lkr": 48539.4,
+  "test_rmsle": 0.73213,
+  "test_r2": 0.09477
+}

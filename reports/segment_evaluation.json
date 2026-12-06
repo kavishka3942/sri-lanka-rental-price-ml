@@ -1,0 +1,98 @@
+{
+  "by_district": {
+    "Colombo": {
+      "count": 4242,
+      "mae_lkr": 67288.35,
+      "median_ae_lkr": 19468.52
+    },
+    "Galle": {
+      "count": 42,
+      "mae_lkr": 64398.67,
+      "median_ae_lkr": 10671.99
+    },
+    "Gampaha": {
+      "count": 644,
+      "mae_lkr": 30166.81,
+      "median_ae_lkr": 8038.54
+    },
+    "Kalutara": {
+      "count": 111,
+      "mae_lkr": 25210.68,
+      "median_ae_lkr": 7193.48
+    },
+    "Kandy": {
+      "count": 130,
+      "mae_lkr": 34585.11,
+      "median_ae_lkr": 6876.01
+    },
+    "Other": {
+      "count": 257,
+      "mae_lkr": 93702.27,
+      "median_ae_lkr": 8483.67
+    },
+    "unknown": {
+      "count": 1469,
+      "mae_lkr": 210005.58,
+      "median_ae_lkr": 83307.98
+    }
+  },
+  "by_price_band": {
+    "<50k LKR": {
+      "count": 1996,
+      "mae_lkr": 9607.25,
+      "median_ae_lkr": 5729.56
+    },
+    "50k-150k LKR": {
+      "count": 1944,
+      "mae_lkr": 27055.28,
+      "median_ae_lkr": 18474.52
+    },
+    "150k-500k LKR": {
+      "count": 1970,
+      "mae_lkr": 78442.08,
+      "median_ae_lkr": 57655.93
+    },
+    ">500k LKR": {
+      "count": 985,
+      "mae_lkr": 427554.35,
+      "median_ae_lkr": 230187.89
+    }
+  },
+  "by_property_type": {
+    "Annex": {
+      "count": 300,
+      "mae_lkr": 10085.92,
+      "median_ae_lkr": 7316.65
+    },
+    "Apartment": {
+      "count": 1924,
+      "mae_lkr": 94890.07,
+      "median_ae_lkr": 53248.78
+    },
+    "Building": {
+      "count": 301,
+      "mae_lkr": 406292.37,
+      "median_ae_lkr": 85271.22
+    },
+    "House": {
+      "count": 3075,
+      "mae_lkr": 48300.83,
+      "median_ae_lkr": 13852.94
+    },
+    "Office space": {
+      "count": 461,
+      "mae_lkr": 237295.1,
+      "median_ae_lkr": 80360.26
+    },
+    "Other": {
+      "count": 485,
+      "mae_lkr": 165670.41,
+      "median_ae_lkr": 34236.58
+    },
+    "Portion": {
+      "count": 349,
+      "mae_lkr": 3687.55,
+      "median_ae_lkr": 2060.01
+    }
+  }
+}

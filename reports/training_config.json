@@ -1,0 +1,38 @@
+{
+  "random_state": 42,
+  "split_strategy": "StratifiedGroupKFold(80/20, 3-fold CV, group=near_dup_group_id, random_state=42)",
+  "record_counts": {
+    "validated_total": 34473,
+    "train_pool": 27578,
+    "test_untouched": 6895,
+    "cv_folds": 3
+  },
+  "selected_catboost_params": {
+    "depth": 10,
+    "learning_rate": 0.08,
+    "iterations": 900,
+    "l2_leaf_reg": 10,
+    "random_strength": 1.0,
+    "bagging_temperature": 1.0,
+    "loss_function": "RMSE",
+    "eval_metric": "RMSE",
+    "random_seed": 42,
+    "od_type": "Iter",
+    "od_wait": 75,
+    "allow_writing_files": false,
+    "task_type": "GPU",
+    "max_ctr_complexity": 1,
+    "one_hot_max_size": 10,
+    "effective_iterations": 834
+  },
+  "library_versions": {
+    "python": "3.12.3",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.9.1",
+    "catboost": "1.2.10",
+    "lightgbm": "4.7.0",
+    "mlflow": "3.18.0",
+    "boto3": "1.44.19"
+  }
+}
