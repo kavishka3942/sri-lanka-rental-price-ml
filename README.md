@@ -36,13 +36,23 @@ See [data/README.md](data/README.md) for the complete Data Card (sources, exact 
 
 ## 7. Models & Evaluation
 
-| Model | Role | CV RMSE (log) | Test MAE (LKR) | Test RMSE (LKR) | Median AE (LKR) | RMSLE | R² |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Dummy Median | Sanity baseline | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
-| Ridge Regression | Linear baseline | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
-| Extra Trees | Tree ensemble | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
-| LightGBM | Gradient boosting | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
-| CatBoost | Primary candidate | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
+All models were trained on `log1p(monthly_rent_lkr)` using the exact same `StratifiedGroupKFold` 80/20 split (`27,578` train-pool rows, `6,895` untouched test rows, `random_state=42`) and 3-fold group CV, and evaluated on the untouched test set after inverse transformation with `expm1`.
+
+| Model (`MLflow run_name`) | Role | CV RMSE (log) | Test MAE (LKR) | Test RMSE (LKR) | Median AE (LKR) | RMSLE | R² | Latency (ms) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `dummy-median-v1` | Sanity baseline | 1.36843 | 224,655.96 | 633,838.34 | 81,000.00 | 1.35540 | -0.06862 | 0.036 |
+| `ridge-onehot-v1` | Linear baseline | 0.61301 | 255,209.16 | 8,730,398.64 | 26,623.72 | 0.59791 | -201.73698 | 6.800 |
+| `extra-trees-v1` | Tree ensemble | 0.50243 | 94,392.38 | 382,878.32 | 22,431.51 | 0.46919 | 0.61007 | 145.175 |
+| `lightgbm-baseline-v1` | Gradient boosting | 0.47636 | 89,856.84 | 365,368.45 | 21,746.71 | 0.44983 | 0.64492 | 4.043 |
+| `catboost-baseline-v1` | Primary candidate (default) | 0.48598 | 95,052.48 | 371,065.91 | 23,540.96 | 0.46633 | 0.63376 | 1.268 |
+| `catboost-with-source-ablation` | Ablation (`+source`) | 0.47623 | 93,901.23 | 371,278.95 | 22,269.95 | 0.45672 | 0.63334 | 14.891 |
+| `catboost-tuned-v1` | **Selected production model** | **0.48234** | **93,900.43** | **376,247.93** | **22,924.20** | **0.45868** | **0.62346** | **3.889** |
+| `voting-cat-lgbm-v1` | Weighted blend check | 0.47090 | 90,242.30 | 367,159.55 | 21,340.84 | 0.44701 | 0.64143 | 25.623 |
+
+- **Selected Production Run ID:** `732e8665ca8640baa15fa4630a606ed0` (`sri-lanka-rental-catboost`, Version `1`)
+- **Selection Rationale:** `catboost-tuned-v1` (`depth=10`, `learning_rate=0.08`, `l2_leaf_reg=10`, `834` iterations) handles Sri Lanka's 1,529 location strings natively in a single `10.38 MB` `.cbm` file with `3.89 ms` single-request latency, avoiding `extra-trees-v1`'s `229 MB` footprint and multi-model ensemble deployment complexity (`voting-cat-lgbm-v1`).
+- **`source` Ablation Decision:** Including marketplace `source` reduced CV RMSE by `0.00975` (`0.48598` → `0.47623`) because `lankapropertyweb` skews higher-end, but `source` is excluded in production because real end-users do not select a scraping portal when estimating rent.
+- **Temporal Drift Check:** Training on pre-2026 rows (`32,111`) and testing on `posted_year == 2026` (`2,362` `ikman.lk` rows) yielded `MAE = LKR 153,429.90` (`Median AE = LKR 48,539.40`), highlighting inflation and marketplace shift over time.
 
 ## 8. Architecture
 
