@@ -50,3 +50,5 @@ data/processed/*.csv
 Thumbs.db
 .vscode/
 .idea/
+
+Assessment_Guidelines.pdf
