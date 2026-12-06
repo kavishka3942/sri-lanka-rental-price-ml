@@ -42,6 +42,9 @@ Dataset/*.csv
 data/raw/*.csv
 data/processed/*.csv
 
+# Archives
+*.zip
+
 # OS / Editor
 .DS_Store
 Thumbs.db

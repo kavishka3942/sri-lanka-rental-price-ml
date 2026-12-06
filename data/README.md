@@ -4,9 +4,9 @@
 
 - **Dataset Name:** Sri Lankan Rental Price Features (`rental-features-v1`)
 - **Version:** `rental-features-v1`
-- **Publication Date:** `PENDING (publish to Kaggle / Hugging Face)`
+- **Publication Date:** `12/6/2026`
 - **Author:** Kavishka
-- **Public URL:** `PENDING (add Kaggle / Hugging Face dataset URL once published)`
+- **Public URL:** `https://huggingface.co/datasets/kavishka3942/Sri_Lanka_Rental_Prices`
 - **Licence & Intended Use:** Educational & research use (CM3720 Machine Learning assessment). Compiled from publicly visible Sri Lankan property rental advertisements.
 
 ## 2. Dataset Description

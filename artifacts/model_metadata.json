@@ -3,7 +3,7 @@
   "model_version": "1",
   "mlflow_run_id": "732e8665ca8640baa15fa4630a606ed0",
   "dataset_version": "rental-features-v1",
-  "dataset_url": "PENDING_PUBLICATION",
+  "dataset_url": "https://huggingface.co/datasets/kavishka3942/Sri_Lanka_Rental_Prices",
   "git_commit": "4a4a0486130cd173b57d8e18e4326b861bce89b5",
   "target": "monthly_rent_lkr",
   "target_transform": "log1p",
