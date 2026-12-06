@@ -2,44 +2,50 @@
 
 An end-to-end machine learning application that estimates monthly residential rental prices in Sri Lankan Rupees (LKR) from property characteristics, location, furnishing status, lease terms, and amenities.
 
-> **Note:** Metric values, dataset URLs, and deployment URLs marked as `PENDING` will be populated only after each corresponding milestone is executed and verified.
-
 ## 1. Project Summary
 
-This project predicts monthly residential rental prices in Sri Lanka using listing location, property type, dimensions, furnishing status, lease conditions, and amenities. Multiple regression models were evaluated using a reproducible split and tracked through MLflow. CatBoost was selected as the primary candidate because it handles categorical variables and non-linear tabular relationships effectively. The selected model is served through FastAPI and exposed through a publicly deployed web interface.
+This project predicts monthly residential rental prices in Sri Lanka using listing location, property type, dimensions, furnishing status, lease conditions, and amenities. Multiple regression models were evaluated using a reproducible `StratifiedGroupKFold` split and tracked through MLflow with Amazon S3 artefact storage. CatBoost was selected for production because it handles Sri Lanka's high-cardinality location categories natively and runs with low latency in a standalone `.cbm` file. The selected model is served through FastAPI on Google Cloud Run and exposed through a responsive React/Vite web interface on Vercel.
 
 ## 2. Sri Lankan Relevance
 
-Residential rental pricing across Sri Lanka (especially across Colombo, Gampaha, Kandy, Kalutara, and regional hubs) varies non-linearly with property type, district/suburb, floor area, land size, furnishing, and building amenities. This application provides an accessible LKR rental estimate for prospective tenants, landlords, property platforms, and researchers.
+Residential rental pricing across Sri Lanka—spanning Colombo, Gampaha, Kandy, Kalutara, Galle, and regional centres—varies non-linearly with property type (`House`, `Apartment`, `Annex`, `Portion`, `Room`, etc.), suburb, floor area, land extent in perches, furnishing, lease conditions, and amenities. This application provides an accessible LKR rental estimate for prospective tenants, landlords, property platforms, and market researchers.
 
-## 3. Links (Updated Upon Verification)
+## 3. Live Links & Public Resources
 
-- **Live Web Application:** `PENDING`
-- **Live API Documentation (`/docs`):** `PENDING`
-- **Published Dataset:** `PENDING`
+- **Live Web Application (Vercel):** https://sri-lanka-rental-price-ml.vercel.app
+- **Live Prediction API Base URL (Cloud Run):** https://rental-api-xnwsm3tr5q-el.a.run.app
+- **Live API Documentation (`/docs`):** https://rental-api-xnwsm3tr5q-el.a.run.app/docs
+- **GitHub Repository:** https://github.com/kavishka3942/sri-lanka-rental-price-ml
+- **Published Dataset:** `https://huggingface.co/datasets/kavishka3942/Sri_Lanka_Rental_Prices`
 - **MLflow Experiment Name:** `sri-lanka-rental-price-prediction`
+- **Selected MLflow Run ID:** `732e8665ca8640baa15fa4630a606ed0` (`sri-lanka-rental-catboost`, Version `1`)
 
 ## 4. Problem Statement
 
-Given the known characteristics of a Sri Lankan rental listing, predict its monthly rental price (`monthly_rent_lkr`) in LKR as a supervised regression task. Because rental prices are strongly right-skewed, models are trained on `log1p(monthly_rent_lkr)` and predictions are converted back to LKR using `expm1`.
+Given the known characteristics of a Sri Lankan property rental listing, estimate its monthly asking rental price (`monthly_rent_lkr`) in LKR as a supervised regression task. Because rental prices are strongly right-skewed (`min = LKR 3,000`, `median = LKR 110,000`, `mean = LKR 283,897`, `max = LKR 21,580,000` across validated rows), models are trained on `log1p(monthly_rent_lkr)` and predictions are converted back to rupees via `expm1`.
 
 ## 5. Dataset Description
 
-See [data/README.md](data/README.md) for the complete Data Card (sources, exact record/column counts, full schema documentation, zero-vs-missing semantics, and limitations).
+See [data/README.md](data/README.md) for the complete Data Card (sources, record counts, column definitions, zero-vs-missing semantics, and known limitations).
+
+- **Raw/cleaned audit (`rental_cleaned.csv`):** 43,012 rows (`ikman_category`, `lankapropertyweb`, `ikman.lk`)
+- **Pre-filtered feature dataset (`rental_features_v1.csv`):** 37,827 rows × 70 columns
+- **Post-validation & exact-feature deduplication (`src.data_validation`):** **34,473** distinct listings grouped into **29,644** near-duplicate groups (`reports/data_validation_report.json`)
 
 ## 6. Leakage Prevention
 
-- `monthly_rent_lkr` is the target; `log_monthly_rent_lkr` is strictly excluded from input features.
-- Identifiers (`record_id`, `listing_id`, `source_file`) are strictly excluded from input features.
-- Exact and near-duplicate listings are resolved and grouped prior to train/test splitting so related listings do not leak across splits.
-- Only features reproducible at inference time in the FastAPI service are used in the final model pipeline.
+1. **Target leakage:** `monthly_rent_lkr` is the target; `log_monthly_rent_lkr` (`max |log1p(y) - log_monthly_rent_lkr| == 0.0`) is strictly excluded from all feature matrices.
+2. **Identifier leakage:** `record_id`, `listing_id`, and `source_file` are strictly excluded from input features.
+3. **Duplicate leakage:** Exact feature duplicates (`3,354` rows) are removed before splitting, and near-duplicates sharing `(location, property_type, bedrooms, bathrooms, floor_area_sqft, monthly_rent_lkr)` are assigned a deterministic `near_dup_group_id` so `StratifiedGroupKFold` (`80/20` split, 3-fold CV, `random_state=42`) never splits versions of the same listing across train/CV/test.
+4. **Inference-time feature parity:** Non-inference fields (`has_description`, `description_length`, `feature_anomaly_count`, `posted_year`, `posted_month`) are excluded from training features, and `amenity_count` is computed identically from the 44 `amenity_*` flags in both `src.features` and FastAPI.
+5. **Source ablation:** Marketplace `source` was tested in `catboost-with-source-ablation` and excluded from production so end-users never depend on a scraping portal attribute.
 
-## 7. Models & Evaluation
+## 7. Models Tested & Final Metrics
 
-All models were trained on `log1p(monthly_rent_lkr)` using the exact same `StratifiedGroupKFold` 80/20 split (`27,578` train-pool rows, `6,895` untouched test rows, `random_state=42`) and 3-fold group CV, and evaluated on the untouched test set after inverse transformation with `expm1`.
+All models were trained on `log1p(monthly_rent_lkr)` using the exact same `StratifiedGroupKFold` split (`27,578` train-pool rows, `6,895` untouched test rows, `random_state=42`) and evaluated in original LKR after `expm1`:
 
 | Model (`MLflow run_name`) | Role | CV RMSE (log) | Test MAE (LKR) | Test RMSE (LKR) | Median AE (LKR) | RMSLE | R² | Latency (ms) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `dummy-median-v1` | Sanity baseline | 1.36843 | 224,655.96 | 633,838.34 | 81,000.00 | 1.35540 | -0.06862 | 0.036 |
 | `ridge-onehot-v1` | Linear baseline | 0.61301 | 255,209.16 | 8,730,398.64 | 26,623.72 | 0.59791 | -201.73698 | 6.800 |
 | `extra-trees-v1` | Tree ensemble | 0.50243 | 94,392.38 | 382,878.32 | 22,431.51 | 0.46919 | 0.61007 | 145.175 |
@@ -49,12 +55,15 @@ All models were trained on `log1p(monthly_rent_lkr)` using the exact same `Strat
 | `catboost-tuned-v1` | **Selected production model** | **0.48234** | **93,900.43** | **376,247.93** | **22,924.20** | **0.45868** | **0.62346** | **3.889** |
 | `voting-cat-lgbm-v1` | Weighted blend check | 0.47090 | 90,242.30 | 367,159.55 | 21,340.84 | 0.44701 | 0.64143 | 25.623 |
 
-- **Selected Production Run ID:** `732e8665ca8640baa15fa4630a606ed0` (`sri-lanka-rental-catboost`, Version `1`)
-- **Selection Rationale:** `catboost-tuned-v1` (`depth=10`, `learning_rate=0.08`, `l2_leaf_reg=10`, `834` iterations) handles Sri Lanka's 1,529 location strings natively in a single `10.38 MB` `.cbm` file with `3.89 ms` single-request latency, avoiding `extra-trees-v1`'s `229 MB` footprint and multi-model ensemble deployment complexity (`voting-cat-lgbm-v1`).
-- **`source` Ablation Decision:** Including marketplace `source` reduced CV RMSE by `0.00975` (`0.48598` → `0.47623`) because `lankapropertyweb` skews higher-end, but `source` is excluded in production because real end-users do not select a scraping portal when estimating rent.
-- **Temporal Drift Check:** Training on pre-2026 rows (`32,111`) and testing on `posted_year == 2026` (`2,362` `ikman.lk` rows) yielded `MAE = LKR 153,429.90` (`Median AE = LKR 48,539.40`), highlighting inflation and marketplace shift over time.
+- **Hyperparameter Selection:** 20 random configurations from `depth ∈ {4,6,8,10}`, `learning_rate ∈ {0.02,0.05,0.08,0.10}`, `iterations ∈ [500,1500]`, `l2_leaf_reg ∈ {3,5,7,10}`, `random_strength ∈ {0,0.5,1,2}`, `bagging_temperature ∈ {0,1,3,5}` with 3-fold CV and `od_wait=75`. Best: `depth=10`, `learning_rate=0.08`, `l2_leaf_reg=10`, `random_strength=1.0`, `bagging_temperature=1.0`, `effective_iterations=834`.
+- **Segment Stability:** On residential properties, Median AE is `LKR 13,853` (`House`, n=3,075), `LKR 53,249` (`Apartment`, n=1,924), `LKR 7,317` (`Annex`, n=300), and `LKR 2,060` (`Portion`, n=349). Higher total MAE/RMSE is driven by luxury `>500k LKR` listings (`MAE = LKR 427,554`) and commercial `Building` (`MAE = LKR 406,292`).
+- **Temporal Drift Check:** Training on pre-2026 rows (`32,111`) and testing on `posted_year == 2026` (`2,362` `ikman.lk` rows) yielded `MAE = LKR 153,429.90` (`Median AE = LKR 48,539.40`).
 
-## 8. Architecture
+## 8. MLflow Experiment Tracking & S3 Storage
+
+Every experiment run logs parameters, record counts, Git commit hash, library versions, CV metrics, untouched-test metrics, prediction latency, model size, and diagnostic plots (`reports/figures/`) to MLflow (`sri-lanka-rental-price-prediction`) with artefacts persisted in Amazon S3 (`s3://.../131`). The production FastAPI service bundles the exported model (`artifacts/rental_catboost.cbm`) and schema (`artifacts/feature_schema.json`) directly in the container, so live predictions do **not** call MLflow or require AWS credentials at request time.
+
+## 9. System Architecture
 
 ```text
 +--------------------------+
@@ -68,10 +77,10 @@ All models were trained on `log1p(monthly_rent_lkr)` using the exact same `Strat
 | (models & artefacts)     |
 +--------------------------+
 
-Training Pipeline ---> exports verified artifacts/ ---> FastAPI (Cloud Run) <--- HTTPS POST /predict --- React/Vite UI (Vercel)
+Training Pipeline ---> exports verified artifacts/ ---> FastAPI on Cloud Run <--- HTTPS POST /predict --- React/Vite UI on Vercel
 ```
 
-## 9. Local Setup
+## 10. Local Setup & Environment Configuration
 
 ```powershell
 # 1. Create and activate virtual environment
@@ -81,45 +90,107 @@ python -m venv .venv
 # 2. Install pinned Python dependencies
 pip install -r requirements.txt
 
-# 3. Configure local environment variables (for MLflow/S3 training only)
+# 3. Configure local .env (required only for MLflow/S3 training)
 Copy-Item .env.example .env
-# Edit .env with your own MLflow URI and least-privilege AWS credentials
+# Populate AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION, S3_BUCKET_NAME, MLFLOW_TRACKING_URI
 ```
 
-## 10. Commands (Populated as Milestones Complete)
+## 11. Training, API, Frontend & Test Commands
 
-- **Validate data & prepare splits:** `python -m src.data_validation` (see Milestone 2)
-- **Train & evaluate models:** `python -m src.train` (see Milestone 4)
-- **Run FastAPI locally:** `uvicorn api.main:app --host 0.0.0.0 --port 8080`
-- **Run frontend locally:** `cd frontend; npm install; npm run dev`
-- **Run automated tests:** `pytest -q`
+```powershell
+# Validate dataset & generate reports/data_validation_report.json
+python -m src.data_validation
 
-## 11. Repository Structure
+# Run all experiments, CatBoost tuning, MLflow/S3 logging & export artifacts/
+python -m src.train
+
+# Run FastAPI backend locally
+uvicorn api.main:app --host 0.0.0.0 --port 8080
+
+# Run React/Vite frontend locally (set VITE_API_BASE_URL in frontend/.env)
+cd frontend; npm install; npm run dev
+
+# Run automated test suite (17 tests)
+pytest -v
+```
+
+## 12. Deployment Instructions
+
+- **Backend (Google Cloud Run):** Built from [Dockerfile](Dockerfile) via `gcloud builds submit` to Artifact Registry and deployed with `gcloud run deploy rental-api --region asia-south1 --allow-unauthenticated --port 8080 --memory 1Gi`, with `ALLOWED_ORIGINS=https://sri-lanka-rental-price-ml.vercel.app`.
+- **Frontend (Vercel):** Imported from GitHub with Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`, and environment variable `VITE_API_BASE_URL=https://rental-api-xnwsm3tr5q-el.a.run.app`.
+
+## 13. Repository Structure
 
 ```text
-.
+sri-lanka-rental-price-ml/
 ├── README.md
 ├── LICENSE
 ├── requirements.txt
 ├── pyproject.toml
 ├── .gitignore
 ├── .env.example
+├── .dockerignore
 ├── Dockerfile
 ├── data/
 │   └── README.md
 ├── notebooks/
+│   ├── 01_subset_data_audit.ipynb
+│   ├── 02_full_data_validation.ipynb
+│   └── 03_model_experiments.ipynb
 ├── src/
+│   ├── __init__.py
+│   ├── config.py
+│   ├── data_validation.py
+│   ├── features.py
+│   ├── tracking.py
+│   ├── train.py
+│   ├── evaluate.py
+│   └── predict.py
 ├── api/
+│   ├── __init__.py
+│   ├── main.py
+│   └── schemas.py
 ├── frontend/
+│   ├── package.json
+│   ├── vite.config.js
+│   ├── index.html
+│   ├── .env.example
+│   └── src/
 ├── artifacts/
+│   ├── rental_catboost.cbm
+│   ├── feature_schema.json
+│   ├── model_metadata.json
+│   └── metrics.json
 ├── reports/
+│   ├── figures/
+│   ├── data_validation_report.json
+│   ├── model_comparison.csv
+│   ├── segment_evaluation.json
+│   ├── temporal_evaluation.json
+│   ├── catboost_tuning_trials.json
+│   ├── training_config.json
+│   ├── selected_mlflow_run.txt
+│   └── final_report.pdf
 ├── slides/
+│   └── presentation.pdf
+├── scripts/
+│   └── build_submission_docs.py
 └── tests/
+    ├── test_data_validation.py
+    ├── test_features.py
+    ├── test_prediction.py
+    └── test_api.py
 ```
 
-## 12. Limitations & Future Work
+## 14. Limitations & Future Improvements
 
-- Online advertisements reflect asking rents rather than final negotiated rents and may contain outdated or incomplete metadata.
-- Listings are heavily concentrated in Colombo and major portals (`ikman_category`, `lankapropertyweb`, `ikman.lk`).
-- Zero values in some numeric attributes (e.g., `floor_number`, `deposit_months`) conflate genuine zeros with unavailable advertisement fields.
-- Future improvements include geolocation coordinates, inflation/time adjustment, SHAP per-prediction explanations, and prediction intervals.
+- **Limitations:** Online ads reflect asking rents rather than negotiated rents; Colombo and major portals dominate the sample (`21,296` Colombo rows, `7,403` `lankapropertyweb` rows with `district='unknown'`); numeric zeroes conflate genuine zeros and unreported attributes; macro inflation causes temporal drift (`2026` holdout `MAE = LKR 153,430`); rare property types have higher variance; outputs are estimates rather than formal valuations.
+- **Future Improvements:** Add geolocation coordinates and distance to transport/business hubs; apply inflation indexing across listing years; train dedicated residential vs. commercial models; add per-prediction SHAP explanations and quantile prediction intervals; schedule periodic retraining with drift monitoring.
+
+## 15. References
+
+- Prokhorenkova, L. et al. (2018). *CatBoost: unbiased boosting with categorical features*. NeurIPS.
+- Ke, G. et al. (2017). *LightGBM: A Highly Efficient Gradient Boosting Decision Tree*. NeurIPS.
+- MLflow Documentation — https://mlflow.org/docs/latest/
+- FastAPI Documentation — https://fastapi.tiangolo.com/
+- Sri Lankan Property Listing Sources: `ikman.lk` and `lankapropertyweb.com`.
