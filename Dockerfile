@@ -7,6 +7,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# LightGBM requires libgomp1 (OpenMP) on python:3.12-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
 # Install minimal runtime dependencies (no training dataset or MLflow/AWS secrets in container)
 RUN pip install --no-cache-dir \
     catboost==1.2.10 \
