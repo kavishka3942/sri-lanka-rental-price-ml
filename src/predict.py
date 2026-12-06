@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import joblib
 import numpy as np
 from catboost import CatBoostRegressor, Pool
 
@@ -39,7 +40,7 @@ class PredictionResult:
 
 
 class RentalPricePredictor:
-    """Loads the exported CatBoost model and feature schema once for low-latency prediction."""
+    """Loads the exported model (LightGBM or CatBoost) and schema once for low-latency prediction."""
 
     def __init__(
         self,
@@ -47,11 +48,10 @@ class RentalPricePredictor:
         expected_schema_version: str = SCHEMA_VERSION,
     ) -> None:
         self.artifacts_dir = Path(artifacts_dir)
-        model_path = self.artifacts_dir / "rental_catboost.cbm"
         schema_path = self.artifacts_dir / "feature_schema.json"
         metadata_path = self.artifacts_dir / "model_metadata.json"
 
-        for path in (model_path, schema_path, metadata_path):
+        for path in (schema_path, metadata_path):
             if not path.exists():
                 raise ModelLoadError(f"Missing required model artifact: {path}")
 
@@ -68,12 +68,36 @@ class RentalPricePredictor:
                 f"got '{actual_schema_version}'"
             )
 
-        try:
-            model = CatBoostRegressor()
-            model.load_model(str(model_path))
-            self.model = model
-        except Exception as exc:
-            raise ModelLoadError(f"Failed to load CatBoost model from {model_path}: {exc}") from exc
+        self.model_family = str(self.model_metadata.get("model_family", "catboost")).lower()
+        self.encoder = None
+
+        if self.model_family == "lightgbm":
+            artifact_name = str(self.model_metadata.get("artifact_filename", "rental_lightgbm.joblib"))
+            model_path = self.artifacts_dir / artifact_name
+            if not model_path.exists():
+                raise ModelLoadError(f"Missing required model artifact: {model_path}")
+            try:
+                bundle = joblib.load(model_path)
+                if isinstance(bundle, dict) and "model" in bundle:
+                    self.encoder = bundle.get("encoder")
+                    self.model = bundle["model"]
+                else:
+                    self.model = bundle
+            except Exception as exc:
+                raise ModelLoadError(f"Failed to load LightGBM model from {model_path}: {exc}") from exc
+            self.explainability_method = "LightGBM TreeSHAP"
+        else:
+            artifact_name = str(self.model_metadata.get("artifact_filename", "rental_catboost.cbm"))
+            model_path = self.artifacts_dir / artifact_name
+            if not model_path.exists():
+                raise ModelLoadError(f"Missing required model artifact: {model_path}")
+            try:
+                model = CatBoostRegressor()
+                model.load_model(str(model_path))
+                self.model = model
+            except Exception as exc:
+                raise ModelLoadError(f"Failed to load CatBoost model from {model_path}: {exc}") from exc
+            self.explainability_method = "CatBoost TreeSHAP"
 
     @staticmethod
     def _feature_label(name: str) -> str:
@@ -104,20 +128,20 @@ class RentalPricePredictor:
             return f"{number:,.0f}" if number.is_integer() else f"{number:,.2f}"
         return str(value)
 
-    def _explain(self, features_df, pred_log: float) -> dict[str, Any]:
-        """Return an exact local TreeSHAP explanation in the model's log1p output space."""
-        categorical = list(self.feature_schema.get("categorical_columns", []))
-        pool = Pool(features_df, cat_features=categorical)
-        raw = np.asarray(self.model.get_feature_importance(pool, type="ShapValues"))[0]
-        feature_names = list(features_df.columns)
-        contributions = raw[:-1].astype(float)
-        base_value_log = float(raw[-1])
-
+    def _build_explanation_payload(
+        self,
+        raw_features,
+        contributions: np.ndarray,
+        base_value_log: float,
+        pred_log: float,
+    ) -> dict[str, Any]:
+        """Aggregate amenity flags into one readable factor and format exact TreeSHAP payload."""
+        feature_names = list(raw_features.columns)
         grouped: dict[str, float] = {}
         grouped_values: dict[str, Any] = {}
         amenity_columns = list(self.feature_schema.get("amenity_columns", []))
         selected_amenities = int(
-            sum(int(features_df.iloc[0][name]) for name in amenity_columns if name in features_df)
+            sum(int(raw_features.iloc[0][name]) for name in amenity_columns if name in raw_features)
         )
         for name, shap_value in zip(feature_names, contributions, strict=True):
             group = "amenities" if name.startswith("amenity_") else name
@@ -125,7 +149,7 @@ class RentalPricePredictor:
             if group == "amenities":
                 grouped_values[group] = selected_amenities
             else:
-                grouped_values[group] = features_df.iloc[0][name]
+                grouped_values[group] = raw_features.iloc[0][name]
 
         ranked = sorted(grouped.items(), key=lambda item: abs(item[1]), reverse=True)
         factors = []
@@ -143,7 +167,7 @@ class RentalPricePredictor:
 
         reconstructed_log = base_value_log + float(sum(grouped.values()))
         return {
-            "method": "CatBoost TreeSHAP",
+            "method": self.explainability_method,
             "output_space": "log1p(monthly_rent_lkr)",
             "base_value_log": round(base_value_log, 6),
             "base_rent_lkr": int(round(max(0.0, float(np.expm1(base_value_log))))),
@@ -156,19 +180,35 @@ class RentalPricePredictor:
             ),
         }
 
+    def _explain(self, raw_features, encoded_features, pred_log: float) -> dict[str, Any]:
+        """Return an exact local TreeSHAP explanation in the model's log1p output space."""
+        if self.model_family == "lightgbm":
+            raw = np.asarray(self.model.predict(encoded_features, pred_contrib=True), dtype=float)[0]
+        else:
+            categorical = list(self.feature_schema.get("categorical_columns", []))
+            pool = Pool(raw_features, cat_features=categorical)
+            raw = np.asarray(self.model.get_feature_importance(pool, type="ShapValues"))[0]
+        return self._build_explanation_payload(
+            raw_features=raw_features,
+            contributions=raw[:-1].astype(float),
+            base_value_log=float(raw[-1]),
+            pred_log=pred_log,
+        )
+
     def predict(self, payload: dict[str, Any], include_explanation: bool = True) -> PredictionResult:
         """Build exact inference feature vector, predict log rent, and convert back via expm1."""
         features_df = build_inference_frame(payload, self.feature_schema)
-        pred_log = float(self.model.predict(features_df)[0])
-        pred_lkr = float(np.expm1(pred_log))
-        pred_lkr = max(0.0, pred_lkr)
+        model_input = self.encoder.transform(features_df) if self.encoder is not None else features_df
+        pred_log = float(self.model.predict(model_input)[0])
+        pred_lkr = max(0.0, float(np.expm1(pred_log)))
         rounded_lkr = int(round(pred_lkr))
-        explanation = self._explain(features_df, pred_log) if include_explanation else None
+        explanation = self._explain(features_df, model_input, pred_log) if include_explanation else None
 
+        default_name = "sri-lanka-rental-lightgbm" if self.model_family == "lightgbm" else "sri-lanka-rental-catboost"
         return PredictionResult(
             predicted_monthly_rent_lkr=rounded_lkr,
             formatted_prediction=f"LKR {rounded_lkr:,} per month",
-            model_name=str(self.model_metadata.get("model_name", "sri-lanka-rental-catboost")),
+            model_name=str(self.model_metadata.get("model_name", default_name)),
             model_version=str(self.model_metadata.get("model_version", "1")),
             currency="LKR",
             explanation=explanation,

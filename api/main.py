@@ -48,10 +48,10 @@ def create_app(artifacts_dir: Path | None = None) -> FastAPI:
     application = FastAPI(
         title="Sri Lankan Residential Rental Price API",
         description=(
-            "Predicts monthly residential rental prices in LKR using a trained CatBoost regressor. "
-            "Estimates are indicative asking-rent predictions rather than formal valuations."
+            "Predicts monthly residential rental prices in LKR using a trained gradient-boosted "
+            "regression model. Estimates are indicative asking-rent predictions rather than formal valuations."
         ),
-        version="1.0.0",
+        version="2.0.0",
         lifespan=lifespan,
     )
 
@@ -104,7 +104,7 @@ def create_app(artifacts_dir: Path | None = None) -> FastAPI:
             "supported_amenities": AMENITY_COLUMNS,
             "explainability": {
                 "enabled": True,
-                "method": "CatBoost TreeSHAP",
+                "method": predictor.explainability_method,
                 "scope": "local per-prediction factors in log1p target space",
             },
             "category_counts": {k: len(v) for k, v in allowed.items()},

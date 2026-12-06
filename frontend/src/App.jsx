@@ -342,7 +342,7 @@ export default function App() {
           <span className="eyebrow">CM3720 Machine Learning · Sri Lanka Real Estate</span>
           <h1>Sri Lankan Residential Rental Price Estimator</h1>
           <p className="subtitle">
-            Estimate monthly rent in LKR from Sri Lankan property attributes, location, lease terms, and amenities using a CatBoost regression model.
+            Estimate monthly rent in LKR from Sri Lankan property attributes, location, lease terms, and amenities using a tuned LightGBM regression model.
           </p>
         </div>
         <div className="status-pill" aria-live="polite">

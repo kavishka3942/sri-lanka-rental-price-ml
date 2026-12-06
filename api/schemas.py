@@ -35,7 +35,7 @@ class RentalPredictionRequest(BaseModel):
     )
     include_explanation: bool = Field(
         default=True,
-        description="Return a local CatBoost TreeSHAP explanation with the prediction.",
+        description="Return a local TreeSHAP explanation with the prediction.",
     )
 
     @field_validator("property_type", "location")
@@ -74,7 +74,7 @@ class ShapFactor(BaseModel):
 
 
 class PredictionExplanation(BaseModel):
-    method: Literal["CatBoost TreeSHAP"]
+    method: Literal["CatBoost TreeSHAP", "LightGBM TreeSHAP"]
     output_space: str
     base_value_log: float
     base_rent_lkr: int

@@ -33,10 +33,17 @@
 - `reports/expanded_tuning/reproduction_commands.md`
 - `reports/expanded_tuning/figures/` (12 PNG plots: `baseline_vs_tuned.png`, `optimization_history.png`, `hyperparameter_importance.png`, `parameter_vs_score.png`, `cv_mean_error_bars.png`, `actual_vs_predicted_v2.png`, `residual_plot_v2.png`, `error_by_rent_band.png`, `error_by_district_and_type.png`, `latency_and_size_comparison.png`, `shap_global_importance_v2.png`, `shap_local_example_v2.png`)
 
+## Promoted Production Files (`lightgbm_v2` Active, `catboost_v1` Recoverable)
+- `artifacts/backups/catboost_v1/` — Preserved backup of original `v1` CatBoost production artifacts (`rental_catboost.cbm`, `feature_schema.json`, `model_metadata.json`, `metrics.json`) for instant rollback.
+- `artifacts/rental_lightgbm.joblib`, `artifacts/feature_schema.json`, `artifacts/model_metadata.json`, `artifacts/metrics.json` — Promoted `lightgbm_v2` (`v2.0.0`, MLflow Run ID `8af38138d6df4812987c4e29e03eab62`).
+- `src/predict.py` — Updated `RentalPricePredictor` to support both `lightgbm` (`.joblib` + `FoldSafeCategoricalEncoder` + `LightGBM TreeSHAP` via `pred_contrib=True`) and `catboost` (`.cbm` + `CatBoost TreeSHAP`).
+- `api/schemas.py` & `api/main.py` — Updated `PredictionExplanation.method` `Literal` and `/model-info` to report `predictor.explainability_method` dynamically (`LightGBM TreeSHAP` / `CatBoost TreeSHAP`).
+- `Dockerfile` & `.dockerignore` — Added `lightgbm==4.7.0`, `scikit-learn==1.9.1`, `scipy==1.18.1`, `joblib==1.6.0`, and `src/candidate_predictor.py` to runtime image; excluded `artifacts/candidates` and `artifacts/backups` from Docker context.
+- `frontend/src/App.jsx` — Updated UI subtitle to reference the tuned LightGBM regression model.
+
 ## Unmodified Existing Evidence & Final Report
 - `reports/latex_final_report/final_report.tex` — **NOT modified**
 - `reports/final_report_latex.pdf` — **NOT modified**
 - `reports/final_report.pdf`, `reports/final_report.docx` — **NOT modified**
-- `artifacts/rental_catboost.cbm`, `artifacts/metrics.json`, `artifacts/model_metadata.json`, `artifacts/feature_schema.json` — **NOT modified**
 - `reports/model_comparison.csv`, `reports/catboost_tuning_trials.json`, `reports/training_config.json`, `reports/selected_mlflow_run.txt` — **NOT modified**
-- `src/train.py`, `src/predict.py`, `api/main.py`, `api/schemas.py`, `frontend/` — **NOT modified**
+- `src/train.py` — **NOT modified**

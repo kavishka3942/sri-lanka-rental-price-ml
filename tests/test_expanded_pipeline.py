@@ -163,10 +163,12 @@ def test_candidate_lightgbm_predictor_shap_deterministic_and_unseen(tmp_path):
 
 def test_real_candidate_and_production_artifact_integrity():
     from pathlib import Path
+    from fastapi.testclient import TestClient
+    from api.main import create_app
     from src.predict import RentalPricePredictor
 
     prod_dir = Path("artifacts")
-    if (prod_dir / "rental_catboost.cbm").exists():
+    if (prod_dir / "rental_lightgbm.joblib").exists():
         prod = RentalPricePredictor(prod_dir)
         r = prod.predict({
             "property_type": "Apartment",
@@ -178,7 +180,48 @@ def test_real_candidate_and_production_artifact_integrity():
             "floor_area_sqft": 1500,
         })
         assert r.predicted_monthly_rent_lkr > 0
+        assert r.explanation is not None
+        assert r.explanation["method"] == "LightGBM TreeSHAP"
         assert abs(r.explanation["local_accuracy_error"]) < 1e-6
+
+        app = create_app(artifacts_dir=prod_dir)
+        with TestClient(app) as client:
+            h = client.get("/health")
+            assert h.status_code == 200
+            assert h.json()["model_version"] == "2.0.0"
+            info = client.get("/model-info")
+            assert info.status_code == 200
+            assert info.json()["explainability"]["method"] == "LightGBM TreeSHAP"
+            pred = client.post("/predict", json={
+                "property_type": "House",
+                "district": "Colombo",
+                "location": "Nugegoda",
+                "furnishing_status": "unfurnished",
+                "bedrooms": 3,
+                "bathrooms": 2,
+                "floor_area_sqft": 1800,
+                "amenities": ["amenity_hot_water", "amenity_garage"],
+            })
+            assert pred.status_code == 200
+            body = pred.json()
+            assert body["predicted_monthly_rent_lkr"] > 0
+            assert body["explanation"]["method"] == "LightGBM TreeSHAP"
+
+    backup_v1 = Path("artifacts/backups/catboost_v1")
+    if (backup_v1 / "rental_catboost.cbm").exists():
+        cb_prod = RentalPricePredictor(backup_v1)
+        r_cb = cb_prod.predict({
+            "property_type": "Apartment",
+            "district": "Colombo",
+            "location": "Colombo 5",
+            "furnishing_status": "furnished",
+            "bedrooms": 3,
+            "bathrooms": 2,
+            "floor_area_sqft": 1500,
+        })
+        assert r_cb.predicted_monthly_rent_lkr > 0
+        assert r_cb.explanation["method"] == "CatBoost TreeSHAP"
+        assert abs(r_cb.explanation["local_accuracy_error"]) < 1e-6
 
     cand_dir = Path("artifacts/candidates/lightgbm_v2")
     if cand_dir.exists():

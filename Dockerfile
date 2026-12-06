@@ -10,6 +10,10 @@ WORKDIR /app
 # Install minimal runtime dependencies (no training dataset or MLflow/AWS secrets in container)
 RUN pip install --no-cache-dir \
     catboost==1.2.10 \
+    lightgbm==4.7.0 \
+    scikit-learn==1.9.1 \
+    scipy==1.18.1 \
+    joblib==1.6.0 \
     fastapi==0.165.2 \
     numpy==2.5.5 \
     pandas==3.1.2 \
@@ -20,6 +24,7 @@ COPY src/__init__.py src/__init__.py
 COPY src/config.py src/config.py
 COPY src/data_validation.py src/data_validation.py
 COPY src/features.py src/features.py
+COPY src/candidate_predictor.py src/candidate_predictor.py
 COPY src/predict.py src/predict.py
 COPY api/__init__.py api/__init__.py
 COPY api/schemas.py api/schemas.py
