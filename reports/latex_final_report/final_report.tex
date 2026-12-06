@@ -57,6 +57,7 @@
 \renewcommand{\arraystretch}{1.18}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.55em}
+\setlength{\emergencystretch}{2em}
 
 \newcommand{\metric}[2]{\textbf{#1} & #2 \\}
 \newcommand{\tableheader}[1]{\rowcolor{reportteal}\color{white}\bfseries #1}
@@ -84,7 +85,7 @@
     \begin{minipage}{0.82\textwidth}
       \centering
       \color{reportnavy}
-      Deployed system: Tuned CatBoost regression model, FastAPI service on Google Cloud Run, and a React/Vite interface on Vercel.
+      Deployed system: Tuned LightGBM v2 regression model, FastAPI service on Google Cloud Run, and a React/Vite interface on Vercel.
     \end{minipage}
     \vspace{1.0cm}
   \end{center}
@@ -98,19 +99,19 @@
 \section*{Executive Summary}
 \addcontentsline{toc}{section}{Executive Summary}
 
-This project delivers an end-to-end machine learning application for estimating the advertised monthly rent of Sri Lankan properties. It uses 34,473 validated online rental listings, prevents exact and near-duplicate leakage, compares three defensible ensemble models, tracks experiments with MLflow, and exposes a selected CatBoost model through a public web application.
+This project delivers an end-to-end machine learning application for estimating the advertised monthly rent of Sri Lankan properties. It uses 34,473 validated online rental listings, prevents exact and near-duplicate leakage, compares four defensible ensemble families, tracks experiments with MLflow, and serves a tuned LightGBM v2 model through a public web application.
 
-LightGBM achieved the lowest test error, while tuned CatBoost was selected for deployment as an engineering trade-off. CatBoost consumes high-cardinality categorical fields such as district, location, property type, and furnishing status directly, which removes the need for a separate production encoder. Its test mean absolute error was LKR 93,900, only LKR 4,044 higher than LightGBM, with a median absolute error of LKR 22,924 and prediction latency of approximately 3.89 ms.
+An expanded Optuna study evaluated 240 configurations using identical three-fold grouped cross-validation. Tuned LightGBM v2 achieved the lowest cross-validation RMSE, 0.46882, and was selected for production. On the 6,895-row holdout it achieved MAE of LKR 87,421, RMSE of LKR 358,427, median absolute error of LKR 20,821, and $R^2$ of 0.658. Its fold-safe categorical encoder reserves an explicit unknown-category code, and native LightGBM TreeSHAP provides exact additive explanations without an external SHAP dependency.
 
 \begin{table}[H]
 \centering
 \caption{Key project results}
 \begin{tabularx}{0.94\textwidth}{>{\bfseries}l X >{\bfseries}l X}
 \toprule
-Validated listings & 34,473 & Untouched test rows & 6,895 \\
-Deployed model & Tuned CatBoost & Test MAE & LKR 93,900 \\
-Median absolute error & LKR 22,924 & Test $R^2$ & 0.623 \\
-API status & Healthy & Registered model & Version 1 \\
+Validated listings & 34,473 & Held-out evaluation rows & 6,895 \\
+Production model & Tuned LightGBM v2 & Holdout MAE & LKR 87,421 \\
+Median absolute error & LKR 20,821 & Holdout $R^2$ & 0.658 \\
+Model bundle & 1.49 MB & Model version & 2.0.0 \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -183,11 +184,11 @@ Training-serving skew & Exported an ordered feature schema used by FastAPI. & Th
 
 \subsection{Train, Validation, and Test Design}
 
-A grouped and stratified split preserved the rental-price distribution without separating related listings. Five grouped folds produced an 80/20 holdout: 27,578 rows formed the training pool and 6,895 rows formed the untouched test set. Hyperparameter decisions used three-fold \texttt{StratifiedGroupKFold} cross-validation within the training pool with \texttt{random\_state=42}. The untouched test set was used only for the final comparison.
+A grouped and stratified split preserved the rental-price distribution without separating related listings. Five grouped folds produced an 80/20 holdout: 27,578 rows formed the training pool and 6,895 rows formed the held-out evaluation set. Hyperparameter decisions used three-fold \texttt{StratifiedGroupKFold} cross-validation within the training pool with \texttt{random\_state=42}. The holdout was isolated throughout all 240 new Optuna trials and was evaluated only after each family's parameters were locked. However, the same holdout had appeared in the earlier v1 comparison, so the final report does not describe it as completely unseen.
 
 \section{Model Selection and Hyperparameter Tuning}
 
-Three ensemble regressors were selected because they represent distinct approaches to non-linear tabular modelling while remaining explainable in a short presentation. A median predictor was retained only as a non-learning sanity reference; its MAE was LKR 224,656, showing that all three machine learning models learned substantial structure beyond a typical-price guess.
+Four ensemble regressors were selected because they represent distinct approaches to non-linear tabular modelling: randomised bagging, leaf-wise boosting, categorical-aware boosting, and level-wise boosting. A median predictor was retained only as a non-learning sanity reference; its MAE was LKR 224,656, showing that the learned models captured substantial structure beyond a typical-price guess.
 
 \begin{table}[H]
 \centering
@@ -197,72 +198,77 @@ Three ensemble regressors were selected because they represent distinct approach
 Model & Reason for inclusion & Important implementation choice \\
 \midrule
 Extra Trees & Highly randomised bagged-tree ensemble and a useful non-boosting comparison. & Ordinal categories, 500 trees, \texttt{min\_samples\_leaf=2}, and \texttt{max\_features=0.8}. \\
-LightGBM & Fast leaf-wise gradient boosting expected to perform strongly on tabular data. & Ordinal categorical preparation, 1,000 maximum estimators, and 75-round early stopping. \\
-CatBoost & Designed for categorical variables and high-cardinality Sri Lankan locations. & Native string categories and no separate production encoder. \\
+LightGBM & Fast leaf-wise gradient boosting for complex interactions in structured rental data. & Fold-safe categorical codes, early stopping, and native TreeSHAP. \\
+CatBoost & Categorical-aware boosting suited to high-cardinality Sri Lankan locations. & Native string categories and ordered target statistics. \\
+XGBoost & Level-wise regularised boosting that adds a distinct tree-growth strategy. & Histogram trees with aligned categorical codes and early stopping. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\subsection{CatBoost Tuning}
+\subsection{Expanded Optuna Tuning}
 
-CatBoost was tuned using 20 random configurations evaluated with the same three grouped cross-validation folds. The search varied tree depth, learning rate, maximum iterations, L2 leaf regularisation, random split strength, and bagging temperature. Early stopping with a patience of 75 rounds prevented unnecessary trees.
+The initial study tuned only CatBoost, so the expanded study applied the same Optuna TPE procedure and grouped folds to all four families. LightGBM completed 80 trials, CatBoost 49 of 50, XGBoost 58 of 60, and Extra Trees 44 of 50; nine unpromising trials were pruned and none failed. Encoders were fitted inside each fold, and early stopping used only the corresponding fold-validation rows. The optimisation objective was mean cross-validation RMSE in \texttt{log1p(monthly\_rent\_lkr)} space.
 
 \begin{table}[H]
 \centering
-\caption{CatBoost search space and selected configuration}
-\begin{tabularx}{0.88\textwidth}{>{\bfseries}l X l}
+\caption{Selected LightGBM v2 configuration}
+\begin{tabularx}{0.94\textwidth}{>{\bfseries}l X l}
 \toprule
-Hyperparameter & Search values & Selected value \\
+Hyperparameter & Role & Selected value \\
 \midrule
-\texttt{depth} & 4, 6, 8, 10 & 10 \\
-\texttt{learning\_rate} & 0.02, 0.05, 0.08, 0.10 & 0.08 \\
-\texttt{iterations} & 500 to 1,500 & 900 maximum; 834 effective \\
-\texttt{l2\_leaf\_reg} & 3, 5, 7, 10 & 10 \\
-\texttt{random\_strength} & 0, 0.5, 1, 2 & 1.0 \\
-\texttt{bagging\_temperature} & 0, 1, 3, 5 & 1.0 \\
+\texttt{learning\_rate} & Boosting step size & 0.03030 \\
+\texttt{num\_leaves} & Maximum leaves per tree & 125 \\
+\texttt{max\_depth} & Explicit depth limit & $-1$ (unlimited) \\
+\texttt{n\_estimators} & Mean early-stopped tree count & 330 \\
+\texttt{min\_child\_samples} & Minimum observations per leaf & 20 \\
+\texttt{subsample} / \texttt{colsample\_bytree} & Row and feature sampling & 0.85357 / 0.64133 \\
+\texttt{reg\_alpha} / \texttt{reg\_lambda} & L1 and L2 regularisation & 0.02034 / 0.00051 \\
+\texttt{max\_bin} & Histogram resolution & 511 \\
+\texttt{cat\_smooth} / \texttt{min\_data\_per\_group} & Categorical regularisation & 4.63486 / 131 \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-The selected depth of 10 allowed richer interactions among location, property type, and size. The learning rate of 0.08 provided gradual boosting, while \texttt{l2\_leaf\_reg=10} constrained the more complex trees. The final effective iteration count of 834 resulted from early-stopping behaviour across the validation folds.
+This configuration was the best found within the evaluated search space and two-hour compute budget, not a claim of global optimality. The low learning rate and 330-tree early-stopped refit provided gradual boosting, 125 leaves captured non-linear interactions, row and feature subsampling promoted diversity, and the categorical smoothing settings controlled estimates for sparse location groups.
 
 \section{Evaluation Results}
 
-Every candidate was evaluated on the same 6,895-row untouched test set. Predictions were converted from log space to original LKR before calculating MAE, RMSE, and $R^2$. RMSLE was retained to describe relative error across the wide price range.
+After cross-validation selection, each tuned candidate was retrained on the complete 27,578-row training pool and evaluated on the same 6,895-row holdout. Predictions were converted from log space to original LKR before calculating MAE, RMSE, and $R^2$. RMSLE was retained to describe relative error across the wide price range.
 
 \begin{table}[H]
 \centering
-\caption{Performance on the untouched test set}
+\caption{Expanded Optuna study: grouped CV and holdout performance}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrr}
 \toprule
 Model & CV RMSE & MAE & RMSE & Median AE & RMSLE & $R^2$ & Latency \\
 \midrule
-Extra Trees & 0.5024 & 94,392 & 382,878 & 22,432 & 0.4692 & 0.610 & 145.18 ms \\
-LightGBM & \textbf{0.4764} & \textbf{89,857} & \textbf{365,368} & \textbf{21,747} & \textbf{0.4498} & \textbf{0.645} & 4.04 ms \\
-Tuned CatBoost & 0.4823 & 93,900 & 376,248 & 22,924 & 0.4587 & 0.623 & \textbf{3.89 ms} \\
+Tuned Extra Trees & 0.5010 & 95,044 & 385,985 & 22,066 & 0.4658 & 0.604 & 71.11 ms \\
+Tuned XGBoost & 0.4755 & 90,950 & 380,859 & 21,763 & 0.4518 & 0.614 & 8.79 ms \\
+Tuned CatBoost v2 & 0.4714 & 88,624 & 367,357 & 20,953 & \textbf{0.4453} & 0.641 & \textbf{1.61 ms} \\
+\textbf{Tuned LightGBM v2} & \textbf{0.4688} & \textbf{87,421} & \textbf{358,427} & \textbf{20,821} & 0.4482 & \textbf{0.658} & 6.28 ms \\
 \bottomrule
 \end{tabular}}
 \end{table}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.98\textwidth]{assets/three_model_comparison.png}
-\caption{Accuracy comparison for the three candidate models. The dashed line represents the median-predictor sanity baseline.}
+\includegraphics[width=0.98\textwidth]{assets/baseline_vs_tuned.png}
+\caption{Baseline versus Optuna-tuned grouped-CV RMSE and holdout MAE across the four ensemble families.}
 \label{fig:model-comparison}
 \end{figure}
 
-LightGBM produced the strongest numerical result: its MAE was LKR 89,857 compared with LKR 93,900 for CatBoost, a difference of LKR 4,044 or approximately 4.5 percent. It also had the best RMSE and $R^2$. Therefore, this report does not claim that CatBoost was the most accurate model.
+LightGBM v2 produced the lowest grouped-CV RMSE and the strongest holdout MAE, RMSE, median absolute error, and $R^2$. It outperformed tuned CatBoost on all three grouped folds. A 2,000-resample group-aware bootstrap found a small but statistically significant out-of-fold RMSLE advantage ($p=0.037$); the holdout MAE difference of approximately LKR 1,218 was not statistically significant ($p=0.207$). LightGBM was therefore selected using the pre-declared CV-first rule, while the uncertainty around its small advantage is reported explicitly.
 
-CatBoost was selected as a deployment trade-off because it consumes categorical strings directly. LightGBM required a separately fitted ordinal-category transformation, while CatBoost could use the exported feature schema and accept known or unseen location strings without a separate encoder artefact. This reduced training-serving mismatch risk and kept the API easier to verify. The 10.38 MB CatBoost model still delivered low-latency predictions at approximately 3.89 ms.
+The production bundle contains the fitted fold-safe categorical encoder together with LightGBM, preventing category-code drift between training and serving and mapping unseen values to code zero. At 1.49 MB it is substantially smaller than tuned CatBoost v2, supports exact native TreeSHAP contributions, and achieved 6.28 ms single-row latency.
 
 \section{Error Analysis and Interpretation}
 
-The selected model explained approximately 62.3 percent of the variation in the untouched test set. Its mean absolute error was LKR 93,900, while its median absolute error was much lower at LKR 22,924. This gap indicates that a relatively small number of expensive or unusual properties account for a large share of total error.
+The selected model explained approximately 65.8 percent of the variation in the holdout set. Its mean absolute error was LKR 87,421, while its median absolute error was much lower at LKR 20,821. This gap indicates that a relatively small number of expensive or unusual properties account for a large share of total error.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.82\textwidth]{assets/actual_vs_predicted.png}
+\includegraphics[width=0.82\textwidth]{assets/actual_vs_predicted_v2.png}
 \caption{Actual and predicted monthly rent in log space. Points near the dashed diagonal are more accurate.}
 \label{fig:actual-predicted}
 \end{figure}
@@ -271,8 +277,8 @@ Most observations follow the ideal diagonal in log space, confirming that the mo
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.82\textwidth]{assets/residual_plot.png}
-\caption{Residual distribution for the selected CatBoost model. Larger residuals occur more frequently among high-value properties.}
+\includegraphics[width=0.82\textwidth]{assets/residual_plot_v2.png}
+\caption{Residual distribution for the selected LightGBM v2 model. Larger residuals occur more frequently among high-value properties.}
 \label{fig:residuals}
 \end{figure}
 
@@ -280,16 +286,16 @@ Most observations follow the ideal diagonal in log space, confirming that the mo
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.90\textwidth]{assets/shap_global_importance.png}
-\caption{Global CatBoost TreeSHAP importance calculated from a reproducible 500-listing sample.}
+\includegraphics[width=0.90\textwidth]{assets/shap_global_importance_v2.png}
+\caption{Global LightGBM TreeSHAP importance calculated from a reproducible 500-listing sample.}
 \label{fig:shap-global}
 \end{figure}
 
-CatBoost's native TreeSHAP implementation produces exact additive feature contributions for the deployed tree model. Floor area had the largest mean absolute SHAP value, followed by location, property type, bathrooms, and district. The 44 amenity flags and the derived amenity count were combined into one additive amenities group to keep the explanation readable.
+LightGBM's native \texttt{pred\_contrib=True} implementation produces exact additive TreeSHAP contributions for the deployed model. Property type had the largest mean absolute contribution, followed by location, floor area, district, bathrooms, and the combined amenities factor. The 44 amenity flags and the derived amenity count were combined into one additive amenities group to keep the explanation readable.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.90\textwidth]{assets/shap_local_example.png}
+\includegraphics[width=0.90\textwidth]{assets/shap_local_example_v2.png}
 \caption{Local TreeSHAP explanation for a representative listing. Positive values raise the estimate and negative values lower it.}
 \label{fig:shap-local}
 \end{figure}
@@ -300,22 +306,22 @@ For every live prediction, the API returns the SHAP baseline and the six stronge
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.98\textwidth]{assets/segment_stability.png}
-\caption{Median absolute error by district group and rental-price band.}
+\includegraphics[width=0.98\textwidth]{assets/error_by_district_and_type.png}
+\caption{LightGBM v2 median absolute error across major districts and property types.}
 \label{fig:segments}
 \end{figure}
 
-The model was most reliable for common lower- and middle-price properties. Median absolute error was LKR 5,730 below LKR 50,000 per month, LKR 18,475 between LKR 50,000 and LKR 150,000, LKR 57,656 between LKR 150,000 and LKR 500,000, and LKR 230,188 above LKR 500,000.
+The model was most reliable for common lower- and middle-price properties. Median absolute error was LKR 5,439 below LKR 50,000 per month, LKR 17,331 between LKR 50,000 and LKR 150,000, LKR 50,589 between LKR 150,000 and LKR 500,000, and LKR 204,724 above LKR 500,000.
 
-By property type, median absolute error was LKR 13,853 for houses, LKR 53,249 for apartments, LKR 7,317 for annexes, and LKR 2,060 for portions. Commercial buildings were more difficult, with a mean absolute error of LKR 406,292. These results suggest that a future version should separate residential and commercial prediction tasks.
+By property type, median absolute error was LKR 13,113 for houses, LKR 45,545 for apartments, LKR 7,134 for annexes, and LKR 2,127 for portions. Commercial buildings were more difficult, with a mean absolute error of LKR 378,880. These results suggest that a future version should separate residential and commercial prediction tasks.
 
 \subsection{Temporal Holdout}
 
-A second evaluation trained on 32,111 pre-2026 listings and tested on 2,362 listings posted in 2026. MAE increased to LKR 153,430 and $R^2$ fell to 0.095. This does not invalidate the grouped random-split result; it demonstrates that the Sri Lankan rental market changed over time and that periodic retraining or inflation adjustment will be required.
+An earlier CatBoost v1 temporal evaluation trained on 32,111 pre-2026 listings and tested on 2,362 listings posted in 2026. MAE increased to LKR 153,430 and $R^2$ fell to 0.095. LightGBM v2 has not yet been re-evaluated under this temporal protocol, so these figures are retained only as evidence of market drift rather than as direct LightGBM performance. Periodic retraining or inflation adjustment remains necessary.
 
 \section{Application and Deployment}
 
-The final application separates the user interface from the prediction service. The React/Vite interface is deployed on Vercel, while a containerised FastAPI service runs on Google Cloud Run. The API loads the selected CatBoost model once during startup and returns a formatted monthly rent estimate in LKR.
+The final application separates the user interface from the prediction service. The React/Vite interface is deployed on Vercel, while a containerised FastAPI service runs on Google Cloud Run. The production source loads the versioned LightGBM v2 bundle and its fold-safe categorical encoder once during startup, then returns a formatted monthly rent estimate in LKR.
 
 \begin{figure}[H]
 \centering
@@ -344,11 +350,24 @@ Endpoint & Purpose & Important behaviour \\
 \end{tabularx}
 \end{table}
 
-The live health endpoint reported \texttt{status=healthy}, \texttt{model\_loaded=true}, model version 1, and schema \texttt{rental\_features\_v1\_inference}. Cross-origin access is restricted to the deployed Vercel origin. The repository contains 19 automated test cases covering leakage guards, duplicate handling, feature-order parity, unseen locations, invalid amenities, prediction conversion, TreeSHAP local accuracy, model-loading failures, and API behaviour.
+The production metadata identifies \texttt{sri-lanka-rental-lightgbm}, model version \texttt{2.0.0}, and schema \texttt{rental\_features\_v1\_inference}. Cross-origin access is restricted to the deployed Vercel origin. The repository contains 24 automated tests covering leakage guards, split reproducibility, zero group overlap, fold-safe categorical encoding, unseen locations, feature-order parity, deterministic inference, exact TreeSHAP local accuracy, model-loading failures, and API behaviour.
 
 \subsection{MLflow and Artefact Storage}
 
-Experiments were recorded under the MLflow experiment \texttt{sri-lanka-rental-price-prediction}. Parameters, metrics, library versions, Git provenance, plots, and model artefacts were persisted to Amazon S3. The selected run ID is \texttt{732e8665ca8640baa15fa4630a606ed0}. Production predictions do not contact MLflow or S3; the verified model and schema are bundled inside the Cloud Run container.
+The expanded study was recorded under MLflow experiment 132 (\texttt{expanded-tuning-v2}). Parameters, fold metrics, library versions, Git provenance, plots, and model artefacts were persisted to Amazon S3. The selected LightGBM run ID is \texttt{8af38138d6df4812}\allowbreak\texttt{987c4e29e03eab62}. Production predictions do not contact MLflow or S3; the verified model bundle, encoder, metadata, and schema are packaged inside the Cloud Run container.
+
+\subsection{Continuous Integration and Continuous Deployment}
+
+GitHub Actions provides automated quality checks and backend deployment. The continuous-integration workflow runs for pushes and pull requests to \texttt{main}, and can also be started manually. Its backend job uses Python 3.12, installs the pinned project dependencies, and runs all 24 automated tests. In parallel, the frontend job uses Node.js 22, performs a clean \texttt{npm ci} installation, and creates a production build with \texttt{npm run build}. A failure in either job makes the workflow fail, giving a reproducible check of the API, model-inference, TreeSHAP, leakage-protection, and frontend build paths before release.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{assets/cicd_pipeline.png}
+\caption{Implemented GitHub Actions CI/CD pipeline and production targets.}
+\label{fig:cicd}
+\end{figure}
+
+The continuous-deployment workflow runs after a push to \texttt{main} or by manual dispatch. It authenticates to Google Cloud with the repository secrets \texttt{GCP\_SA\_KEY} and \texttt{GCP\_PROJECT\_ID}, then deploys the repository source to the Cloud Run service \texttt{rental-api} in \texttt{asia-south1}. The deployment exposes port 8080, allocates 1~GiB of memory, permits public API access, and restricts browser cross-origin requests to the production Vercel URL. The workflow packages the exported LightGBM model, fold-safe encoder, metadata, and feature schema with the API; it does not retrain or select a model during deployment. Frontend deployment remains managed by Vercel, while GitHub Actions verifies that the frontend can be built successfully.
 
 \section{Limitations}
 
@@ -359,6 +378,7 @@ Experiments were recorded under the MLflow experiment \texttt{sri-lanka-rental-p
   \item Zero values sometimes combine true zeros, not-applicable fields, and missing portal information.
   \item Luxury and commercial properties produce much larger absolute errors than typical residential rentals.
   \item The temporal holdout shows substantial 2026 market drift, so a model trained once should not be treated as permanently current.
+  \item LightGBM v2 has not yet been re-evaluated on the separate 2026 temporal holdout.
   \item The system cannot assess physical condition, view quality, road access, or negotiation factors not recorded in the listings.
 \end{itemize}
 
@@ -375,7 +395,7 @@ Experiments were recorded under the MLflow experiment \texttt{sri-lanka-rental-p
 
 \section{Conclusion}
 
-The project meets the assessment objective by applying advanced ensemble regression to a Sri Lankan dataset and deploying the result as a working public application. The grouped evaluation design prevents repeated listings from leaking across splits, and the production pipeline reproduces the training feature schema. LightGBM achieved the best raw accuracy, but CatBoost was selected as a transparent engineering trade-off because it simplified reliable deployment of high-cardinality categorical inputs. The final system is useful for indicative rental estimation, while the segment and temporal evaluations define where its predictions should be treated with caution.
+The project meets the assessment objective by applying advanced ensemble regression to a Sri Lankan dataset and deploying the result as a working public application. Grouped evaluation prevents repeated listings from leaking across splits, while the bundled fold-safe encoder preserves categorical meaning between training and inference. Across 240 Optuna trials, LightGBM v2 achieved the lowest grouped-CV RMSE and the strongest overall holdout point estimates, so it replaced CatBoost as the selected production model. Native LightGBM TreeSHAP preserves per-prediction explanations, and GitHub Actions verifies the 24 backend tests and frontend production build before deploying the backend to Cloud Run. The system remains an indicative estimator, with larger errors for rare, luxury, and commercial properties and a documented need for temporal monitoring.
 
 \section{Project Links and Resources}
 
@@ -384,7 +404,8 @@ The project meets the assessment objective by applying advanced ensemble regress
   \item[Live FastAPI documentation] \url{https://rental-api-xnwsm3tr5q-el.a.run.app/docs}
   \item[Public GitHub repository] \url{https://github.com/kavishka3942/sri-lanka-rental-price-ml}
   \item[Published dataset] \url{https://huggingface.co/datasets/kavishka3942/Sri_Lanka_Rental_Prices}
-  \item[MLflow experiment] \url{http://13.235.68.121:5000/#/experiments/131}
+  \item[MLflow expanded-tuning experiment] \url{http://13.235.68.121:5000/#/experiments/132}
+  \item[Selected LightGBM run] \url{http://13.235.68.121:5000/#/experiments/132/runs/8af38138d6df4812987c4e29e03eab62}
 \end{description}
 
 \end{document}
