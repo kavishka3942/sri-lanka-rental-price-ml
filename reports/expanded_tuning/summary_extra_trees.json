@@ -1,0 +1,44 @@
+{
+  "family": "extra_trees",
+  "attempted_trials": 50,
+  "completed_trials": 44,
+  "pruned_trials": 6,
+  "failed_trials": 0,
+  "best_trial": {
+    "trial": 47,
+    "status": "completed",
+    "mlflow_run_id": "0c5617556e704d719478718444fab8e5",
+    "params": {
+      "n_estimators": 700,
+      "max_depth": null,
+      "min_samples_split": 11,
+      "min_samples_leaf": 1,
+      "max_features": 0.8,
+      "bootstrap": false,
+      "criterion": "poisson",
+      "random_state": 42,
+      "n_jobs": 6
+    },
+    "cv_rmse_mean": 0.501,
+    "cv_rmse_std": 0.00557,
+    "cv_fold_0_rmse": 0.49904,
+    "cv_fold_1_rmse": 0.50858,
+    "cv_fold_2_rmse": 0.49537,
+    "cv_oof_mae_lkr": 107110.54,
+    "cv_oof_rmse_lkr": 458242.87,
+    "cv_oof_median_ae_lkr": 23219.36,
+    "cv_oof_rmsle": 0.50103,
+    "cv_oof_r2": 0.59783,
+    "training_duration_s": 62.18
+  },
+  "param_importance": {
+    "min_samples_leaf": 0.74783,
+    "criterion": 0.09116,
+    "n_estimators": 0.09,
+    "min_samples_split": 0.04022,
+    "max_depth": 0.02015,
+    "max_features": 0.01045,
+    "bootstrap": 0.00018,
+    "max_samples": 0.0
+  }
+}

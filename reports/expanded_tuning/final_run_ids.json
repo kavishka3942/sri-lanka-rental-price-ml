@@ -1,0 +1,18 @@
+{
+  "experiment_name": "sri-lanka-rental-price-expanded-tuning-v2",
+  "winner_family": "lightgbm",
+  "winner_run_name": "final-tuned-lightgbm",
+  "winner_run_id": "8af38138d6df4812987c4e29e03eab62",
+  "run_ids": {
+    "final-baseline-dummy": "c564a9d32fe64f4da8524785d086a76d",
+    "final-baseline-ridge": "d4bc795705d04155a05fef149b1d72a7",
+    "final-baseline-catboost": "d30e0de2784e499fbc87e9c394aa313b",
+    "final-baseline-lightgbm": "262d8cb0daa041448a4e474222086d8d",
+    "final-baseline-extra_trees": "63171b71dd0a4f3fb4583c3f3c668a4f",
+    "final-baseline-xgboost": "6222fee54e354e58b314ca6b3e385074",
+    "final-tuned-catboost": "8b872967d1fc42b7b0d3832a3519ae68",
+    "final-tuned-lightgbm": "8af38138d6df4812987c4e29e03eab62",
+    "final-tuned-extra_trees": "73f412054f5f49e5bd7fe839f6a80e5c",
+    "final-tuned-xgboost": "a9dc0257754f4c3b8379e2817de5a2b0"
+  }
+}

@@ -1,0 +1,5 @@
+family,attempted_trials,completed_trials,pruned_trials,failed_trials,baseline_cv_rmse,tuned_cv_rmse,cv_rmse_improvement,baseline_test_mae_lkr,tuned_test_mae_lkr,tuned_test_rmse_lkr,tuned_test_median_ae_lkr,tuned_test_rmsle,tuned_test_r2,tuned_latency_ms,tuned_size_bytes
+catboost,50,49,1,0,0.48571,0.47144,0.01427,95052.48,88624.23,367356.74,20953.47,0.44533,0.64104,1.605,10772048
+lightgbm,80,80,0,0,0.47636,0.46882,0.00754,89856.84,87420.68,358427.1,20820.58,0.44819,0.65828,6.28,1491785
+extra_trees,50,44,6,0,0.50243,0.501,0.00143,94392.38,95044.23,385985.31,22066.12,0.46579,0.60372,71.106,209859096
+xgboost,60,58,2,0,0.5009,0.47554,0.02536,94520.83,90950.47,380858.64,21763.2,0.45179,0.61417,8.791,5590198

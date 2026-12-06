@@ -1,0 +1,23 @@
+{
+  "family": "xgboost",
+  "role": "tuned",
+  "params": {
+    "n_estimators": 1638,
+    "max_depth": 7,
+    "learning_rate": 0.016328877814089694,
+    "min_child_weight": 1.6177297123638286,
+    "subsample": 0.9408410054058723,
+    "colsample_bytree": 0.9568950413731643,
+    "gamma": 0.0,
+    "reg_alpha": 5.116520825218573,
+    "reg_lambda": 0.876396065517037,
+    "max_bin": 512,
+    "max_cat_to_onehot": 20,
+    "max_cat_threshold": 32,
+    "tree_method": "hist",
+    "device": "cpu",
+    "enable_categorical": true,
+    "random_state": 42,
+    "n_jobs": 6
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "model_name": "sri-lanka-rental-lightgbm",
+  "model_family": "lightgbm",
+  "model_version": "2.0.0-rc1",
+  "artifact_filename": "rental_lightgbm.joblib",
+  "dataset_version": "rental-features-v1",
+  "git_commit": "b779bcd122083a74a72026068d10913c0ea9b3c5",
+  "target": "monthly_rent_lkr",
+  "target_transform": "log1p",
+  "schema_version": "rental_features_v1_inference",
+  "cv_rmse_mean": 0.46882,
+  "cv_rmse_std": 0.00952,
+  "test_mae_lkr": 87420.68,
+  "test_rmse_lkr": 358427.1,
+  "test_median_ae_lkr": 20820.58,
+  "test_rmsle": 0.44819,
+  "test_r2": 0.65828,
+  "library_versions": {
+    "python": "3.12.3",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.9.1",
+    "catboost": "1.2.10",
+    "lightgbm": "4.7.0",
+    "mlflow": "3.18.0",
+    "boto3": "1.44.19",
+    "optuna": "5.1.0",
+    "xgboost": "3.4.1",
+    "scipy": "1.18.1"
+  },
+  "mlflow_run_id": "8af38138d6df4812987c4e29e03eab62"
+}

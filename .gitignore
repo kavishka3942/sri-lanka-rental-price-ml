@@ -54,3 +54,8 @@ Thumbs.db
 Assessment_Guidelines.pdf
 reports/final_report.pdf
 slides/
+
+# Expanded tuning scratch & oversized (>100 MB) model binaries
+reports/expanded_tuning/_tmp_artifacts/
+reports/expanded_tuning/*.db
+artifacts/candidates/extra_trees_v2/*.joblib

@@ -1,0 +1,32 @@
+{
+  "model_name": "sri-lanka-rental-catboost",
+  "model_family": "catboost",
+  "model_version": "2.0.0-rc1",
+  "artifact_filename": "rental_catboost.cbm",
+  "dataset_version": "rental-features-v1",
+  "git_commit": "b779bcd122083a74a72026068d10913c0ea9b3c5",
+  "target": "monthly_rent_lkr",
+  "target_transform": "log1p",
+  "schema_version": "rental_features_v1_inference",
+  "cv_rmse_mean": 0.47144,
+  "cv_rmse_std": 0.01008,
+  "test_mae_lkr": 88624.23,
+  "test_rmse_lkr": 367356.74,
+  "test_median_ae_lkr": 20953.47,
+  "test_rmsle": 0.44533,
+  "test_r2": 0.64104,
+  "library_versions": {
+    "python": "3.12.3",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.9.1",
+    "catboost": "1.2.10",
+    "lightgbm": "4.7.0",
+    "mlflow": "3.18.0",
+    "boto3": "1.44.19",
+    "optuna": "5.1.0",
+    "xgboost": "3.4.1",
+    "scipy": "1.18.1"
+  },
+  "mlflow_run_id": "8b872967d1fc42b7b0d3832a3519ae68"
+}
