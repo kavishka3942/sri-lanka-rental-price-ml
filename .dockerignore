@@ -1,0 +1,17 @@
+.git
+.gitignore
+.env
+.env.*
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+Dataset
+data
+notebooks
+frontend
+reports
+slides
+tests
+Assessment_Guidelines.pdf
+mlruns

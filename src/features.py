@@ -8,7 +8,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import StratifiedGroupKFold
 
 from src.config import (
     AMENITY_COLUMNS,
@@ -127,6 +126,8 @@ def create_grouped_train_test_split(
     random_state: int = RANDOM_STATE,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Reserve 20% as untouched final test set using StratifiedGroupKFold (5 folds -> fold 0)."""
+    from sklearn.model_selection import StratifiedGroupKFold
+
     bins = make_rent_quantile_bins(df[TARGET_COLUMN], n_bins=10)
     splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=random_state)
     train_idx, test_idx = next(splitter.split(df, bins, groups=df[group_col]))
@@ -147,6 +148,8 @@ def create_grouped_cv_splits(
     random_state: int = RANDOM_STATE,
 ) -> list[tuple[np.ndarray, np.ndarray]]:
     """Generate reproducible 3-fold StratifiedGroupKFold indices on the 80% training pool."""
+    from sklearn.model_selection import StratifiedGroupKFold
+
     bins = make_rent_quantile_bins(train_df[TARGET_COLUMN], n_bins=10)
     cv = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
     return list(cv.split(train_df, bins, groups=train_df[group_col]))
